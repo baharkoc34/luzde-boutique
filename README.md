@@ -4,7 +4,7 @@ Luzde Butik, kadın giyim, çanta ve ayakkabı satan gerçek bir butik için gel
 
 ## Canlı Site
 
-- Site: https://bahar-koc.runasp.net
+- Site:http://bahar-koc.runasp.net/
 - Ürün yönetim paneli: https://bahar-koc.runasp.net/Urunler
 - Sipariş yönetim paneli: https://bahar-koc.runasp.net/Siparisler
 
@@ -53,7 +53,15 @@ Gizli bilgiler (yönetici parolası özeti vb.) repoda tutulmaz, ortam değişke
 
 ## Yapay Zekâ Kullanımı
 
-Bu bölümü kendi kullandığın araçlara göre doldur (örn. hangi araç, hangi amaçla).
+Bu projeyi geliştirirken aşağıdaki yapay zekâ araçlarından destek aldım:
+
+- **ChatGPT:** ASP.NET Core MVC proje yapısının oluşturulması, veri tabanı işlemleri, kodların geliştirilmesi, hataların giderilmesi ve tasarımların projeye entegre edilmesi için kullandım.
+- **Claude:** Alternatif web tasarımlarının değerlendirilmesi, GitHub'a yükleme süreci, Git kurulumu, .gitignore dosyasının hazırlanması, gizli bilgilerin ve müşteri verilerinin kontrol edilmesi ve README dosyasının hazırlanması için kullandım.
+- **Gemini:** Ana sayfa tasarımı, renk uyumu, 3D vitrin görünümü, logo yerleşimi ve koleksiyon alanlarının tasarlanması için kullandım.
+- **Z.ai:** Web sitesinin arayüz tasarımı, alternatif tasarımların oluşturulması ve görsel açıdan geliştirilmesi için kullandım.
+- **Lovable:** Web sitesinin sayfa tasarımlarının oluşturulması, kullanıcı arayüzünün geliştirilmesi ve modern tasarım alternatiflerinin hazırlanması için kullandım.
+
+Yapay zekâ araçlarından aldığım kod ve tasarım önerilerini inceleyerek projemin ihtiyaçlarına göre düzenledim ve projeme uyarladım. Projede kullanılan kodların nasıl çalıştığını açıklayabilirim.
 
 ## Brief Kanıtı
 
