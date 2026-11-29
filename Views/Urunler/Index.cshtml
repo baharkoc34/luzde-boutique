@@ -1,0 +1,491 @@
+@model List<LuzdeButik.Models.Urun>
+
+@{
+    Layout = null;
+    var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var kategoriler = new[] { "Kadın Giyim", "Çanta", "Ayakkabı" };
+}
+
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ürün Yönetimi | Luzde</title>
+
+    <style>
+        :root {
+            --krem: #f6f1eb;
+            --kart: #fffdf9;
+            --yazi: #28211e;
+            --bordo: #741e32;
+            --cizgi: #dbcec3;
+        }
+
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+
+        body {
+            margin: 0;
+            background: var(--krem);
+            color: var(--yazi);
+            font: 15px/1.5 system-ui, sans-serif;
+        }
+
+        h1, h2, h3, p { margin: 0; }
+        h1, h2, h3 { font-family: Georgia, serif; font-weight: 400; }
+        a { color: inherit; text-decoration: none; }
+        input, button { font: inherit; }
+        :focus-visible { outline: 2px solid var(--bordo); outline-offset: 3px; }
+
+        .panel {
+            display: grid;
+            grid-template-columns: 210px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+
+        .yan-menu {
+            padding: 28px 18px;
+            background: #faf6f1;
+            border-right: 1px solid var(--cizgi);
+        }
+
+        .logo {
+            display: block;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--cizgi);
+            font: 32px Georgia, serif;
+            letter-spacing: .16em;
+        }
+
+        .yan-menu nav { display: grid; gap: 8px; margin-top: 18px; }
+        .yan-menu nav a { padding: 9px 12px; border-radius: 8px; }
+        .yan-menu nav a[aria-current] { background: #f3e4e3; color: var(--bordo); }
+
+        main {
+            width: 100%;
+            max-width: 1380px;
+            margin-inline: auto;
+            padding: clamp(16px, 4vw, 44px);
+        }
+
+        .baslik, .araclar, .islemler {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .baslik {
+            justify-content: space-between;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--cizgi);
+        }
+
+        h1 { font-size: clamp(30px, 4vw, 46px); }
+        h2 { margin-bottom: 12px; font-size: 27px; }
+        h3 { font-size: 20px; overflow-wrap: anywhere; }
+
+        .etiket {
+            color: var(--bordo);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .08em;
+        }
+
+        .dugme {
+            display: inline-block;
+            padding: 7px 12px;
+            border: 1px solid var(--cizgi);
+            border-radius: 8px;
+            background: var(--kart);
+            color: var(--yazi);
+            cursor: pointer;
+        }
+
+        .dugme:hover { border-color: var(--bordo); }
+
+        .ana-dugme, .filtre[aria-pressed="true"] {
+            border-color: var(--bordo);
+            background: var(--bordo);
+            color: white;
+        }
+
+        .ozet {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-block: 20px 26px;
+        }
+
+        .ozet-karti, .urun {
+            border: 1px solid #eee4da;
+            border-radius: 12px;
+            background: var(--kart);
+            box-shadow: 0 5px 14px #52332315;
+        }
+
+        .ozet-karti { padding: 14px; }
+
+        .ozet-karti strong {
+            display: block;
+            color: var(--bordo);
+            font: 30px Georgia, serif;
+        }
+
+        .araclar { margin-bottom: 16px; }
+
+        .arama {
+            flex: 1 1 200px;
+            min-width: 0;
+            padding: 8px 12px;
+            border: 1px solid var(--cizgi);
+            border-radius: 8px;
+            background: var(--kart);
+        }
+
+        .filtre { border-radius: 999px; }
+
+        .katalog {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+            gap: 16px;
+        }
+
+        .urun { min-width: 0; padding: 10px; }
+
+        .urun-gorsel {
+            position: relative;
+            display: grid;
+            place-items: center;
+            height: 180px;
+            overflow: hidden;
+            border-radius: 8px;
+            background: white;
+        }
+
+        .urun-gorsel img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .foto-ok {
+            position: absolute;
+            z-index: 1;
+            top: 50%;
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            transform: translateY(-50%);
+            border: 1px solid var(--bordo);
+            border-radius: 50%;
+            background: #fffaf4;
+            color: var(--bordo);
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .foto-ok:hover, .foto-ok:focus-visible {
+            background: var(--bordo);
+            color: white;
+        }
+
+        .foto-ok:disabled { opacity: .4; cursor: default; }
+
+        .foto-ok.sol { left: 6px; }
+        .foto-ok.sag { right: 6px; }
+
+        .foto-noktalar { display: flex; justify-content: center; }
+
+        .foto-nokta {
+            display: grid;
+            place-items: center;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .foto-nokta::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--cizgi);
+        }
+
+        .foto-nokta[aria-pressed="true"]::before { background: var(--bordo); }
+
+        .urun-bilgi { padding: 9px 3px; }
+        .fiyat { margin-top: 4px; color: var(--bordo); font-weight: 700; }
+        .islemler { padding-top: 9px; border-top: 1px solid var(--cizgi); }
+        .sil { color: var(--bordo); }
+        .bos { margin-top: 12px; }
+
+        @@media (max-width: 760px) {
+            .panel { grid-template-columns: minmax(0, 1fr); }
+            .yan-menu { padding: 14px 16px; border-right: 0; border-bottom: 1px solid var(--cizgi); }
+            .yan-menu nav { display: flex; flex-wrap: wrap; margin-top: 8px; }
+            .ozet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="panel">
+        <aside class="yan-menu">
+            <span class="logo">LUZDE</span>
+            <nav aria-label="Yönetim menüsü">
+                <a asp-action="Index" aria-current="page">Ürün Yönetimi</a>
+                <a asp-controller="Siparisler" asp-action="Index">Siparişler</a>
+                <a asp-controller="Home" asp-action="Index">Vitrine Dön ↗</a>
+            </nav>
+        </aside>
+
+        <main>
+            <header class="baslik">
+                <div>
+                    <p class="etiket">Mağaza Paneli</p>
+                    <h1>Ürün Yönetimi</h1>
+                </div>
+                <a asp-action="Ekle" class="dugme ana-dugme">+ Yeni Ürün</a>
+            </header>
+
+            <section class="ozet" aria-label="Ürün sayıları">
+                <div class="ozet-karti">
+                    <span>Toplam Ürün</span>
+                    <strong>@Model.Count</strong>
+                </div>
+
+                @foreach (var kategori in kategoriler)
+                {
+                    <div class="ozet-karti">
+                        <span>@kategori</span>
+                        <strong>@(Model.Count(u => u.Kategori == kategori))</strong>
+                    </div>
+                }
+            </section>
+
+            <section aria-labelledby="katalog-basligi">
+                <h2 id="katalog-basligi">Ürün Kataloğu</h2>
+
+                <div class="araclar">
+                    <input id="arama" class="arama" type="search"
+                           aria-label="Ürün adına göre ara" placeholder="Ürün ara" />
+
+                    <button type="button" class="dugme filtre"
+                            data-filtre="" aria-pressed="true">Tümü</button>
+
+                    @foreach (var kategori in kategoriler)
+                    {
+                        <button type="button" class="dugme filtre"
+                                data-filtre="@kategori" aria-pressed="false">@kategori</button>
+                    }
+                </div>
+
+                <div class="katalog">
+                    @foreach (var urun in Model)
+                    {
+                        var fotograflar = new[]
+                        {
+                            (Yol: urun.FotografYolu, Aci: "Kapak"),
+                            (Yol: urun.UsttenFotografYolu, Aci: "Üstten"),
+                            (Yol: urun.SagdanFotografYolu, Aci: "Sağ yandan"),
+                            (Yol: urun.YandanFotografYolu, Aci: "Sol yandan")
+                        }
+                        .Where(foto => !string.IsNullOrWhiteSpace(foto.Yol))
+                        .DistinctBy(foto => foto.Yol)
+                        .ToArray();
+
+                        <article class="urun" data-urun-karti
+                                 data-ad="@urun.Ad" data-kategori="@urun.Kategori">
+                            <div class="urun-gorsel">
+                                @if (fotograflar.Length == 0)
+                                {
+                                    <span>Fotoğraf eklenmedi</span>
+                                }
+
+                                @for (var i = 0; i < fotograflar.Length; i++)
+                                {
+                                    <img src="@fotograflar[i].Yol"
+                                         alt="@urun.Ad – @fotograflar[i].Aci"
+                                         data-foto hidden="@(i != 0)"
+                                         loading="lazy" draggable="false" />
+                                }
+
+                                @if (fotograflar.Length > 1)
+                                {
+                                    <button type="button" class="foto-ok sol"
+                                            data-yon="-1" aria-label="Önceki fotoğraf">‹</button>
+                                    <button type="button" class="foto-ok sag"
+                                            data-yon="1" aria-label="Sonraki fotoğraf">›</button>
+                                }
+                            </div>
+
+                            @if (fotograflar.Length > 1)
+                            {
+                                <div class="foto-noktalar" aria-label="Fotoğraf açısı seç">
+                                    @for (var i = 0; i < fotograflar.Length; i++)
+                                    {
+                                        <button type="button" class="foto-nokta"
+                                                data-indeks="@i"
+                                                aria-label="@fotograflar[i].Aci"
+                                                aria-pressed="@(i == 0 ? "true" : "false")"></button>
+                                    }
+                                </div>
+                            }
+
+                            <div class="urun-bilgi">
+                                <p class="etiket">@urun.Kategori</p>
+                                <h3>@urun.Ad</h3>
+                                <p class="fiyat">@urun.Fiyat.ToString("N2", turkce) TL</p>
+                            </div>
+
+                            <div class="islemler">
+                                <a asp-action="Duzenle" asp-route-id="@urun.Id"
+                                   class="dugme">Düzenle</a>
+
+                                <form asp-action="Sil" asp-route-id="@urun.Id" method="post"
+                                      data-urun-adi="@urun.Ad"
+                                      data-onay="Ürün silinsin mi?"
+                                      data-islem="Ürünü Sil">
+                                    <button type="submit" class="dugme sil">Sil</button>
+                                </form>
+                            </div>
+                        </article>
+                    }
+                </div>
+
+                @if (Model.Count == 0)
+                {
+                    <p class="bos">Henüz ürün yok. Yeni Ürün düğmesiyle başlayabilirsin.</p>
+                }
+
+                <p id="sonuc-yok" class="bos" role="status" hidden>
+                    Aramana uygun ürün bulunamadı.
+                </p>
+            </section>
+        </main>
+    </div>
+
+    <partial name="_PanelMesajlari" />
+
+    <script>
+        (() => {
+            const kartlar = [...document.querySelectorAll("[data-urun-karti]")];
+            const arama = document.getElementById("arama");
+            const filtreler = [...document.querySelectorAll("[data-filtre]")];
+            const sonucYok = document.getElementById("sonuc-yok");
+            let kategori = "";
+
+            function filtrele() {
+                const aranan = arama.value.trim().toLocaleLowerCase("tr-TR");
+                let bulunan = 0;
+
+                for (const kart of kartlar) {
+                    const ad = kart.dataset.ad.toLocaleLowerCase("tr-TR");
+                    const eslesiyor = ad.includes(aranan) &&
+                        (kategori === "" || kart.dataset.kategori === kategori);
+
+                    kart.hidden = !eslesiyor;
+                    if (eslesiyor) bulunan++;
+                }
+
+                sonucYok.hidden = kartlar.length === 0 || bulunan > 0;
+            }
+
+            arama.addEventListener("input", filtrele);
+
+            for (const filtre of filtreler) {
+                filtre.addEventListener("click", () => {
+                    kategori = filtre.dataset.filtre;
+
+                    for (const dugme of filtreler) {
+                        dugme.setAttribute("aria-pressed", String(dugme === filtre));
+                    }
+
+                    filtrele();
+                });
+            }
+
+            for (const kart of kartlar) {
+                const fotograflar = [...kart.querySelectorAll("[data-foto]")];
+                if (fotograflar.length < 2) continue;
+
+                const noktalar = [...kart.querySelectorAll("[data-indeks]")];
+                const solOk = kart.querySelector('[data-yon="-1"]');
+                const sagOk = kart.querySelector('[data-yon="1"]');
+                let secili = 0;
+                let gecisSuruyor = false;
+
+                function kontrolleriGuncelle() {
+                    solOk.disabled = gecisSuruyor || secili === 0;
+                    sagOk.disabled = gecisSuruyor || secili === fotograflar.length - 1;
+                    noktalar.forEach((nokta, i) => {
+                        nokta.setAttribute("aria-pressed", String(i === secili));
+                    });
+                }
+
+                async function fotografGoster(indeks) {
+                    if (gecisSuruyor || indeks === secili ||
+                        indeks < 0 || indeks >= fotograflar.length) return;
+
+                    const eski = fotograflar[secili];
+                    const yeni = fotograflar[indeks];
+                    const yon = Math.sign(indeks - secili);
+                    secili = indeks;
+                    yeni.hidden = false;
+
+                    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                        eski.hidden = true;
+                        kontrolleriGuncelle();
+                        return;
+                    }
+
+                    gecisSuruyor = true;
+                    kontrolleriGuncelle();
+
+                    const ayar = { duration: 200, easing: "ease-out", fill: "both" };
+                    const cikis = eski.animate([
+                        { transform: "translateX(0)" },
+                        { transform: "translateX(" + (-yon * 100) + "%)" }
+                    ], ayar);
+                    const giris = yeni.animate([
+                        { transform: "translateX(" + (yon * 100) + "%)" },
+                        { transform: "translateX(0)" }
+                    ], ayar);
+
+                    await Promise.allSettled([cikis.finished, giris.finished]);
+                    eski.hidden = true;
+                    cikis.cancel();
+                    giris.cancel();
+                    gecisSuruyor = false;
+                    kontrolleriGuncelle();
+                }
+
+                kontrolleriGuncelle();
+
+                for (const ok of kart.querySelectorAll("[data-yon]")) {
+                    ok.addEventListener("click", () => {
+                        fotografGoster(secili + Number(ok.dataset.yon));
+                    });
+                }
+
+                for (const nokta of noktalar) {
+                    nokta.addEventListener("click", () => {
+                        fotografGoster(Number(nokta.dataset.indeks));
+                    });
+                }
+            }
+        })();
+    </script>
+</body>
+</html>

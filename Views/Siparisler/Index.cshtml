@@ -1,0 +1,58 @@
+@using LuzdeButik.Models
+@model List<Siparis>
+@{
+    Layout = "_Panel";
+    ViewData["Title"] = "Siparişler";
+    var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var sayfa = (int)(ViewData["Sayfa"] ?? 1);
+    var sonSayfa = (int)(ViewData["SonSayfa"] ?? 1);
+}
+<h1>Siparişler</h1>
+
+@if (Model.Count == 0)
+{
+    <p class="kart">Henüz sipariş yok. Müşteri siparişi onayladığında burada görünecek.</p>
+}
+else
+{
+    <div class="tablo kart">
+        <table aria-label="Siparişler">
+            <thead>
+                <tr>
+                    <th scope="col">Sipariş numarası</th>
+                    <th scope="col">Müşteri</th>
+                    <th scope="col">Tarih</th>
+                    <th scope="col">Toplam</th>
+                    <th scope="col">Durum</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var siparis in Model)
+                {
+                    var tarih = DateTime.SpecifyKind(siparis.KayitZamaniUtc, DateTimeKind.Utc).AddHours(3);
+                    <tr>
+                        <th scope="row"><a asp-action="Detay" asp-route-id="@siparis.Id">@siparis.Numara</a></th>
+                        <td>@siparis.AdSoyad</td>
+                        <td>@tarih.ToString("dd.MM.yyyy HH:mm", turkce)</td>
+                        <td>@((siparis.ToplamKurus / 100m).ToString("C2", turkce))</td>
+                        <td><span class="durum">@siparis.Durum.Ad()</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (sonSayfa > 1)
+    {
+        <nav class="sayfalar" aria-label="Sipariş sayfaları">
+            @if (sayfa > 1)
+            {
+                <a asp-action="Index" asp-route-sayfa="@(sayfa - 1)">Önceki</a>
+            }
+            <span>@sayfa / @sonSayfa</span>
+            @if (sayfa < sonSayfa)
+            {
+                <a asp-action="Index" asp-route-sayfa="@(sayfa + 1)">Sonraki</a>
+            }
+        </nav>
+    }
+}

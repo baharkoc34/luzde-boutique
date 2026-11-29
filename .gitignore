@@ -1,0 +1,8 @@
+﻿bin/
+obj/
+.vs/
+*.user
+*.db
+*.yedek
+*.ps1
+wwwroot/urun-fotograflari/

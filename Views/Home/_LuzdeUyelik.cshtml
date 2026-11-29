@@ -1,0 +1,65 @@
+@model LuzdeButik.Services.MagazaUyelikSayfasi
+
+@{
+    var kayit = Model.Tur == "kayit";
+    var eylem = kayit ? "UyeOl" : "Giris";
+}
+
+<section class="luzde-uyelik-sayfasi" aria-labelledby="luzde-uyelik-baslik">
+    @if (Model.Tur == "hesap")
+    {
+        <h1 id="luzde-uyelik-baslik">Hesabım</h1>
+        <div class="luzde-uyelik-karti">
+            <p>@Model.Eposta</p>
+            <form asp-controller="Home" asp-action="UyelikCikis" method="post" asp-antiforgery="true">
+                <button type="submit" class="luzde-uyelik-dugme">Çıkış Yap</button>
+            </form>
+        </div>
+    }
+    else
+    {
+        <h1 id="luzde-uyelik-baslik">Luzde üyeliği</h1>
+
+        <nav class="luzde-uyelik-sekmeleri" aria-label="Üyelik">
+            <a asp-controller="Home" asp-action="Giris"
+               aria-current="@(!kayit ? "page" : null)">Üye Girişi</a>
+            <a asp-controller="Home" asp-action="UyeOl"
+               aria-current="@(kayit ? "page" : null)">Üye Ol</a>
+        </nav>
+
+        <form class="luzde-uyelik-karti" asp-controller="Home"
+              asp-action="@eylem" method="post" asp-antiforgery="true">
+            <div asp-validation-summary="All" class="luzde-uyelik-hata" role="alert"></div>
+
+            <label for="luzde-uye-eposta">E-posta</label>
+            <input id="luzde-uye-eposta" name="eposta" type="email" value="@Model.Eposta"
+                   autocomplete="username" maxlength="254" required />
+
+            <label for="luzde-uye-parola">Şifre</label>
+            <div class="luzde-parola-alani">
+                <input id="luzde-uye-parola" name="parola" type="password" maxlength="128"
+                       minlength="@(kayit ? "6" : null)"
+                       autocomplete="@(kayit ? "new-password" : "current-password")"
+                       aria-describedby="@(kayit ? "luzde-parola-kural" : null)" required />
+
+                <button type="button" class="luzde-parola-goster" data-parola-goster
+                        aria-controls="luzde-uye-parola" aria-label="Şifreyi göster"
+                        aria-pressed="false">
+                    <span class="luzde-goz-ikonu" aria-hidden="true"></span>
+                </button>
+            </div>
+
+            @if (kayit)
+            {
+                <p id="luzde-parola-kural">En az 6 karakter kullan.</p>
+                <label for="luzde-uye-parola-tekrar">Şifreyi tekrar gir</label>
+                <input id="luzde-uye-parola-tekrar" name="parolaTekrar" type="password"
+                       autocomplete="new-password" maxlength="128" minlength="6" required />
+            }
+
+            <button type="submit" class="luzde-uyelik-dugme">
+                @(kayit ? "Üye Ol" : "Giriş Yap")
+            </button>
+        </form>
+    }
+</section>

@@ -1,0 +1,15 @@
+@{
+    Layout = "_Panel";
+    ViewData["Title"] = "Sipariş Yönetimi Girişi";
+}
+<h1>Sipariş Yönetimi Girişi</h1>
+<form class="kart giris" asp-action="Giris" method="post">
+    <input type="hidden" name="returnUrl" value="@ViewData["DonusYolu"]" />
+    @if (ViewData["GirisHata"] is string hata)
+    {
+        <p class="mesaj hata" role="alert">@hata</p>
+    }
+    <label for="parola">Yönetici parolası</label>
+    <input id="parola" name="parola" type="password" autocomplete="current-password" maxlength="128" required autofocus />
+    <button class="dugme" type="submit">Giriş Yap</button>
+</form>

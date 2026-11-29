@@ -1,0 +1,130 @@
+<style>
+    .luzde-onay {
+        width: min(420px, calc(100% - 32px));
+        padding: 24px;
+        border: 1px solid #ded2c7;
+        border-radius: 14px;
+        background: #fffaf4;
+        color: #28211e;
+    }
+
+    .luzde-onay::backdrop {
+        background: rgb(40 33 30 / 50%);
+    }
+
+    .luzde-onay h2 {
+        margin: 0 0 10px;
+        font: 28px Georgia, serif;
+    }
+
+    .luzde-onay form {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    .luzde-onay button {
+        padding: 8px 14px;
+        border: 1px solid #ded2c7;
+        border-radius: 8px;
+        background: #fffaf4;
+        color: #28211e;
+        cursor: pointer;
+    }
+
+    .luzde-onay button[value="onay"] {
+        background: #761c30;
+        color: white;
+        border-color: #761c30;
+    }
+
+    .luzde-bildirim {
+        position: fixed;
+        z-index: 1100;
+        top: 16px;
+        right: 16px;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        max-width: calc(100% - 32px);
+        padding: 14px 16px;
+        border: 1px solid #ded2c7;
+        border-radius: 12px;
+        background: #fffaf4;
+        color: #28211e;
+        box-shadow: 0 8px 24px rgb(40 33 30 / 15%);
+    }
+
+    .luzde-bildirim p { margin: 4px 0 0; }
+    .luzde-bildirim span { color: #246242; }
+    .luzde-bildirim button {
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+    }
+</style>
+
+<dialog id="luzde-onay" class="luzde-onay"
+        aria-labelledby="luzde-onay-baslik"
+        aria-describedby="luzde-onay-urun">
+    <h2 id="luzde-onay-baslik"></h2>
+    <p id="luzde-onay-urun"></p>
+
+    <form method="dialog">
+        <button type="submit" value="vazgec" autofocus>Vazgeç</button>
+        <button type="submit" id="luzde-onay-dugme" value="onay"></button>
+    </form>
+</dialog>
+
+@if (TempData["PanelMesaji"] is string mesaj)
+{
+    <aside id="luzde-bildirim" class="luzde-bildirim">
+        <span aria-hidden="true">✓</span>
+        <div role="status">
+            <strong>@mesaj</strong>
+            <p>@TempData["PanelUrunAdi"]</p>
+        </div>
+        <button type="button" aria-label="Bildirimi kapat">×</button>
+    </aside>
+}
+
+<script>
+    (() => {
+        const pencere = document.getElementById("luzde-onay");
+        let bekleyenForm;
+
+        document.addEventListener("submit", (olay) => {
+            const form = olay.target;
+            if (!form.matches("form[data-onay]")) return;
+
+            olay.preventDefault();
+            bekleyenForm = form;
+            pencere.returnValue = "";
+
+            document.getElementById("luzde-onay-baslik").textContent = form.dataset.onay;
+            document.getElementById("luzde-onay-urun").textContent = form.dataset.urunAdi;
+            document.getElementById("luzde-onay-dugme").textContent = form.dataset.islem;
+
+            pencere.showModal();
+        });
+
+        pencere.addEventListener("close", () => {
+            const form = bekleyenForm;
+            bekleyenForm = null;
+
+            if (pencere.returnValue === "onay" && form) {
+                HTMLFormElement.prototype.submit.call(form);
+            }
+        });
+
+        const bildirim = document.getElementById("luzde-bildirim");
+
+        if (bildirim) {
+            const kapat = () => bildirim.remove();
+            bildirim.querySelector("button").addEventListener("click", kapat);
+            setTimeout(kapat, 6500);
+        }
+    })();
+</script>

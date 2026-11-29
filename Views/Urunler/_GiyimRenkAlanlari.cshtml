@@ -1,0 +1,139 @@
+@model LuzdeButik.Models.Urun
+@{
+    var ekleme = Model.Id == 0;
+    var renkler = ViewData["GiyimRenkleri"] as List<LuzdeButik.Models.Urun> ?? new List<LuzdeButik.Models.Urun> { Model };
+    var bedenler = new[] { ("36", "S"), ("38", "M"), ("40", "L"), ("42", "XL") };
+    var fotograflar = new[]
+    {
+        ("fotograf", "Kapak fotoğrafı"), ("usttenFotograf", "Üstten görünüm"),
+        ("sagdanFotograf", "Sağ yandan görünüm"), ("soldanFotograf", "Sol yandan görünüm")
+    };
+}
+<fieldset id="giyim-renkleri" class="mb-3" data-ekleme="@(ekleme ? "evet" : "hayir")" hidden disabled>
+    <legend class="h5">Renk, beden ve stok</legend>
+    @Html.ValidationMessage("giyim", null, new { @class = "text-danger" })
+    @for (var i = 0; i < (ekleme ? 4 : 1); i++)
+    {
+        var renk = i < renkler.Count ? renkler[i] : null;
+        var alan = $"giyim[{i}]";
+        <fieldset class="border rounded p-3 mb-2" data-renk-satiri
+                  hidden="@(renk is null)" disabled="@(renk is null)">
+            <legend class="h6">Renk @(i + 1)</legend>
+            <label for="renk-@i">Renk adı</label>
+            <input id="renk-@i" name="@(alan + ".Renk")" value="@renk?.Renk"
+                   class="form-control mb-2" maxlength="60" required />
+            @Html.ValidationMessage(alan + ".Renk", null, new { @class = "text-danger" })
+            <div class="d-flex gap-3 flex-wrap mb-2">
+                @foreach (var (numara, harf) in bedenler)
+                {
+                    var stok = renk?.NumaraStoklari.Find(s => s.Numara == numara);
+                    var anahtar = $"{alan}.Stok[{numara}]";
+                    <div data-beden>
+                        <label>
+                            <input type="checkbox" checked="@(stok is not null)" />
+                            @numara (@harf)
+                        </label>
+                        <input type="number" name="@anahtar" value="@(stok?.StokAdedi)"
+                               aria-label="@numara beden stok adedi" min="0" step="1" required
+                               disabled="@(stok is null)" class="form-control" style="width: 105px;" />
+                        @Html.ValidationMessage(anahtar, null, new { @class = "text-danger" })
+                    </div>
+                }
+            </div>
+            @Html.ValidationMessage(alan + ".Beden", null, new { @class = "text-danger" })
+            @if (ekleme)
+            {
+                <p class="small mb-2">Fotoğraflar isteğe bağlı. JPG, PNG veya WebP, dosya başına en fazla 5 MB.</p>
+                @foreach (var (ad, baslik) in fotograflar)
+                {
+                    var dosyaAlani = $"{alan}.{ad}";
+                    <div class="mb-2">
+                        <label for="@dosyaAlani">@baslik</label>
+                        <input type="file" id="@dosyaAlani" name="@dosyaAlani"
+                               accept="image/jpeg,image/png,image/webp" class="form-control" />
+                        @Html.ValidationMessage(dosyaAlani, null, new { @class = "text-danger" })
+                    </div>
+                }
+            }
+        </fieldset>
+    }
+    @if (ekleme)
+    {
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-renk-ekle>+ Renk ekle</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-renk-cikar>Son rengi çıkar</button>
+        <span class="small ms-2" data-renk-sayisi></span>
+    }
+</fieldset>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const bolum = document.getElementById("giyim-renkleri");
+        const form = bolum.closest("form");
+        const kategori = form.querySelector('[name="Kategori"]');
+        const fotograflar = form.querySelector("[data-genel-fotograflar]");
+        const satirlar = [...bolum.querySelectorAll("[data-renk-satiri]")];
+        const ekle = bolum.querySelector("[data-renk-ekle]");
+        const cikar = bolum.querySelector("[data-renk-cikar]");
+        const sayac = bolum.querySelector("[data-renk-sayisi]");
+        const eklemeSayfasi = ekle !== null;
+
+        function guncelle() {
+            const giyim = kategori.value.trim() === "Kadın Giyim";
+            bolum.hidden = !giyim;
+            bolum.disabled = !giyim;
+
+            for (const beden of bolum.querySelectorAll("[data-beden]")) {
+                const secim = beden.querySelector('input[type="checkbox"]');
+                const stok = beden.querySelector('input[type="number"]');
+                stok.disabled = !secim.checked;
+            }
+
+            if (eklemeSayfasi) {
+                const adet = satirlar.filter(satir => !satir.hidden).length;
+                ekle.disabled = adet >= 4;
+                cikar.disabled = adet <= 1;
+                sayac.textContent = adet + " / 4 renk";
+
+                if (fotograflar) {
+                    fotograflar.hidden = giyim;
+                    fotograflar.disabled = giyim;
+
+                    if (giyim) {
+                        fotograflar.style.setProperty("display", "none", "important");
+                    } else {
+                        fotograflar.style.removeProperty("display");
+                    }
+                }
+            }
+        }
+
+        ekle?.addEventListener("click", () => {
+            const satir = satirlar.find(item => item.hidden);
+            if (!satir) return;
+
+            satir.hidden = false;
+            satir.disabled = false;
+            guncelle();
+        });
+
+        cikar?.addEventListener("click", () => {
+            const acikSatirlar = satirlar.filter(item => !item.hidden);
+            if (acikSatirlar.length <= 1) return;
+
+            const satir = acikSatirlar.at(-1);
+            for (const alan of satir.querySelectorAll("input")) {
+                if (alan.type === "checkbox") {
+                    alan.checked = false;
+                } else {
+                    alan.value = "";
+                }
+            }
+            satir.hidden = true;
+            satir.disabled = true;
+            guncelle();
+        });
+
+        kategori.addEventListener("change", guncelle);
+        bolum.addEventListener("change", guncelle);
+        guncelle();
+    });
+</script>

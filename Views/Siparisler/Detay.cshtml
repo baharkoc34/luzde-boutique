@@ -1,0 +1,70 @@
+@using LuzdeButik.Models
+@model Siparis
+@{
+    Layout = "_Panel";
+    ViewData["Title"] = "Sipariş Detayı";
+    var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+<a class="geri" asp-action="Index">← Siparişler</a>
+<h1>Sipariş Detayı</h1>
+<div class="siparis-baslik">
+    <span class="siparis-numarasi">@Model.Numara</span>
+    <span class="durum">@Model.Durum.Ad()</span>
+</div>
+@if (TempData["SiparisMesaj"] is string mesaj)
+{
+    <p class="mesaj" role="status">@mesaj</p>
+}
+@if (TempData["SiparisHata"] is string hata)
+{
+    <p class="mesaj hata" role="alert">@hata</p>
+}
+<div class="detay">
+    <section class="kart">
+        <h2>Teslimat bilgileri</h2>
+        <dl>
+            <dt>Ad soyad</dt><dd>@Model.AdSoyad</dd>
+            <dt>Telefon</dt><dd>@Model.Telefon</dd>
+            <dt>Adres</dt><dd class="adres">@Model.Adres</dd>
+        </dl>
+    </section>
+    <section class="kart">
+        <h2>Kargo durumu</h2>
+        <form asp-action="DurumuGuncelle" asp-route-id="@Model.Id" method="post">
+            <input type="hidden" name="GuncellemeKodu" value="@Model.GuncellemeKodu" />
+            <label for="durum">Durum</label>
+            <select id="durum" name="Durum">
+                @foreach (var durum in Enum.GetValues<SiparisDurumu>())
+                {
+                    <option value="@((int)durum)" selected="@(durum == Model.Durum)">@durum.Ad()</option>
+                }
+            </select>
+            <label for="firma">Kargo firması</label>
+            <input id="firma" name="KargoFirmasi" maxlength="100" value="@Model.KargoFirmasi" />
+            <label for="takip-numarasi">Kargo takip numarası</label>
+            <input id="takip-numarasi" name="KargoTakipNumarasi" maxlength="100" value="@Model.KargoTakipNumarasi" />
+            <button class="dugme" type="submit">Durumu Kaydet</button>
+        </form>
+    </section>
+</div>
+<section class="kart tablo">
+    <h2>Sipariş ürünleri</h2>
+    <table aria-label="Sipariş ürünleri">
+        <thead>
+            <tr><th scope="col">Ürün</th><th scope="col">Renk</th><th scope="col">Beden / numara</th><th scope="col">Adet</th><th scope="col">Birim fiyat</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var kalem in Model.Kalemler.OrderBy(kalem => kalem.Id))
+            {
+                <tr>
+                    <th scope="row">@kalem.UrunAdi</th>
+                    <td>@(kalem.Renk ?? "—")</td>
+                    <td>@(kalem.Beden ?? "—")</td>
+                    <td>@kalem.Adet</td>
+                    <td>@((kalem.BirimKurus / 100m).ToString("C2", turkce))</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="toplam">Toplam <strong>@((Model.ToplamKurus / 100m).ToString("C2", turkce))</strong></p>
+</section>

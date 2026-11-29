@@ -1,0 +1,33 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | Luzde</title>
+    <link rel="stylesheet" href="~/css/siparis-paneli.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="panel">
+        <aside class="yan-menu">
+            <a class="logo" asp-controller="Home" asp-action="Index">LUZDE</a>
+            <nav aria-label="Yönetim menüsü">
+                <a asp-controller="Urunler" asp-action="Index">Ürün Yönetimi</a>
+                <a asp-controller="Siparisler" asp-action="Index" aria-current="page">Siparişler</a>
+                <a asp-controller="Home" asp-action="Index">Vitrine Dön ↗</a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <form asp-controller="Siparisler" asp-action="Cikis" method="post">
+                        <button type="submit">Çıkış yap</button>
+                    </form>
+                }
+            </nav>
+        </aside>
+        <main>
+            @RenderBody()
+        </main>
+    </div>
+</body>
+</html>

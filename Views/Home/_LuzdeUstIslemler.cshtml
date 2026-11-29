@@ -1,0 +1,35 @@
+@{
+    var arama = ViewData["Arama"] as string;
+}
+<nav class="luzde-ikonlu-menu" aria-label="Hesap ve alışveriş işlemleri">
+    <a class="luzde-ikon-dugme" asp-controller="Home" asp-action="UyeOl" aria-label="Üye ol" title="Üye ol">
+        <span class="luzde-uye-ikonu" aria-hidden="true"></span>
+    </a>
+    <button type="button" class="luzde-ikon-dugme" id="luzde-arama-ac"
+            aria-label="Ürün ara" title="Ürün ara" aria-haspopup="dialog" aria-controls="luzde-arama">
+        <span class="luzde-arama-ikonu" aria-hidden="true"></span>
+    </button>
+    <a class="luzde-ikon-dugme" asp-controller="Home" asp-action="Giris" aria-label="Hesabım" title="Hesabım">
+        <span class="luzde-hesap-ikonu" aria-hidden="true"></span>
+    </a>
+    <a class="luzde-ikon-dugme" id="luzde-sepet-baglanti" href="#sepetim" hidden
+       aria-label="Sepetim" title="Sepetim" aria-haspopup="dialog" aria-controls="sepetim" aria-expanded="false">
+        <span class="luzde-sepet-simge" aria-hidden="true"></span>
+        <span id="luzde-sepet-sayi" aria-hidden="true">0</span>
+    </a>
+</nav>
+
+<dialog id="luzde-arama" aria-labelledby="luzde-arama-baslik">
+    <div class="luzde-pencere-basligi">
+        <h2 id="luzde-arama-baslik">Ürün ara</h2>
+        <form method="dialog">
+            <button type="submit" class="luzde-pencere-kapat" aria-label="Aramayı kapat">×</button>
+        </form>
+    </div>
+    <form class="luzde-arama-formu" asp-controller="Home" asp-action="Index" method="get">
+        <label class="ekran-okuyucu" for="luzde-arama-girdi">Ürün adı veya kategori</label>
+        <input id="luzde-arama-girdi" name="arama" type="search" value="@arama"
+               maxlength="80" placeholder="Ürün adı veya kategori" required autofocus />
+        <button type="submit" class="luzde-uyelik-dugme">Ara</button>
+    </form>
+</dialog>

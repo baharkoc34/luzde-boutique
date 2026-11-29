@@ -1,0 +1,58 @@
+@model LuzdeButik.Models.Urun
+
+<fieldset id="ayakkabi-stok" class="mb-3" hidden disabled>
+    <legend class="h5">Ayakkabı numaraları ve stok</legend>
+    <p class="mb-2">36, 37, 38, 39 ve 40 numaralarının tümünü seçebilirsin.</p>
+
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        @for (var numara = 36; numara <= 40; numara++)
+        {
+            var stok = Model.NumaraStoklari.FirstOrDefault(s => s.Numara == numara.ToString());
+            <input type="checkbox" class="btn-check" id="numara-@numara"
+                   data-numara="@numara" checked="@(stok is not null)" />
+            <label class="btn btn-outline-primary" for="numara-@numara">@numara</label>
+        }
+    </div>
+
+    <div class="d-flex flex-wrap gap-3">
+        @for (var numara = 36; numara <= 40; numara++)
+        {
+            var stok = Model.NumaraStoklari.FirstOrDefault(s => s.Numara == numara.ToString());
+            var stokAdi = $"stoklar[{numara}]";
+            <div id="stok-alani-@numara" hidden>
+                <label for="stok-@numara" class="form-label">@numara stok (çift)</label>
+                <input type="number" id="stok-@numara" name="@stokAdi"
+                       value="@(stok?.StokAdedi ?? 0)" min="0" max="2147483647"
+                       step="1" required disabled class="form-control" style="width: 110px;" />
+                @Html.ValidationMessage(stokAdi, null, new { @class = "text-danger" })
+            </div>
+        }
+    </div>
+
+    @Html.ValidationMessage("stoklar", null, new { @class = "text-danger" })
+</fieldset>
+
+<script>
+    (() => {
+        const kategori = document.getElementById("Kategori");
+        const bolum = document.getElementById("ayakkabi-stok");
+        const secenekler = [...bolum.querySelectorAll("[data-numara]")];
+
+        function guncelle() {
+            const ayakkabi = kategori.value === "Ayakkabı";
+            bolum.hidden = !ayakkabi;
+            bolum.disabled = !ayakkabi;
+
+            for (const secenek of secenekler) {
+                const numara = secenek.dataset.numara;
+                const alan = document.getElementById("stok-alani-" + numara);
+                alan.hidden = !secenek.checked;
+                alan.querySelector("input").disabled = !secenek.checked;
+            }
+        }
+
+        kategori.addEventListener("change", guncelle);
+        bolum.addEventListener("change", guncelle);
+        guncelle();
+    })();
+</script>

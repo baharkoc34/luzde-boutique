@@ -1,0 +1,103 @@
+@model LuzdeButik.Models.Urun
+
+@{
+    var fotoAlanlari = new[]
+    {
+        (Alan: "fotograf", Baslik: "Kapak fotoğrafı"),
+        (Alan: "usttenFotograf", Baslik: "Üstten görünüm"),
+        (Alan: "sagdanFotograf", Baslik: "Sağ yandan görünüm"),
+        (Alan: "soldanFotograf", Baslik: "Sol yandan görünüm")
+    };
+}
+
+<h1>Ürün Ekle</h1>
+
+<form asp-action="Ekle" method="post" enctype="multipart/form-data">
+    <div class="mb-3">
+        <label asp-for="Ad">Ürün adı</label>
+        <input asp-for="Ad" class="form-control" />
+        <span asp-validation-for="Ad" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Fiyat">Fiyat (TL)</label>
+        <input asp-for="Fiyat" class="form-control" />
+        <span asp-validation-for="Fiyat" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Kategori">Kategori</label>
+        <select asp-for="Kategori" class="form-select">
+            <option value="">Kategori seç</option>
+            <option>Kadın Giyim</option>
+            <option>Çanta</option>
+            <option>Ayakkabı</option>
+        </select>
+        <span asp-validation-for="Kategori" class="text-danger"></span>
+    </div>
+
+    <partial name="_GiyimRenkAlanlari" model="Model" />
+
+    <fieldset class="mb-3" data-genel-fotograflar>
+        <legend>Ürün fotoğrafları</legend>
+        <p>Her alan isteğe bağlı. JPG, PNG veya WebP, dosya başına en fazla 5 MB.</p>
+
+        @foreach (var foto in fotoAlanlari)
+        {
+            <div class="mb-3">
+                <label for="@foto.Alan">@foto.Baslik</label>
+                <input id="@foto.Alan" name="@foto.Alan" type="file"
+                       accept="image/jpeg,image/png,image/webp" class="form-control"
+                       data-foto-alani />
+                @Html.ValidationMessage(foto.Alan, null, new { @class = "text-danger" })
+
+                <img alt="@foto.Baslik önizlemesi" data-onizleme hidden
+                     style="max-width: 160px; width: 100%; margin-top: 8px;" />
+            </div>
+        }
+    </fieldset>
+
+    <partial name="_AyakkabiStokAlanlari" model="Model" />
+
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Listeye dön</a>
+</form>
+
+<script>
+    (() => {
+        const kategori = document.getElementById("Kategori");
+        const genelFotograflar = document.querySelector("[data-genel-fotograflar]");
+
+        function genelFotograflariGuncelle() {
+            const kadinGiyim = kategori.value === "Kadın Giyim";
+            genelFotograflar.hidden = kadinGiyim;
+            genelFotograflar.disabled = kadinGiyim;
+        }
+
+        kategori.addEventListener("change", genelFotograflariGuncelle);
+        genelFotograflariGuncelle();
+
+        for (const alan of genelFotograflar.querySelectorAll("[data-foto-alani]")) {
+            const resim = alan.parentElement.querySelector("[data-onizleme]");
+            let adres;
+
+            alan.addEventListener("change", () => {
+                resim.hidden = true;
+                resim.removeAttribute("src");
+
+                if (adres) {
+                    URL.revokeObjectURL(adres);
+                    adres = undefined;
+                }
+
+                if (alan.files[0]) {
+                    adres = URL.createObjectURL(alan.files[0]);
+                    resim.src = adres;
+                }
+            });
+
+            resim.addEventListener("load", () => { resim.hidden = false; });
+            resim.addEventListener("error", () => { resim.hidden = true; });
+        }
+    })();
+</script>

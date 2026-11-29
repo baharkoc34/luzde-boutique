@@ -1,0 +1,2951 @@
+@model List<LuzdeButik.Models.Urun>
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Ortam
+
+@{
+    Layout = null;
+    var kategori = ViewData["Kategori"] as string;
+    var altKategori = ViewData["AltKategori"] as string;
+    var giyimAltKategorileri = ViewData["GiyimAltKategorileri"] as string[] ?? Array.Empty<string>();
+    var cantaMenuBaglantilari = new (string Ad, string? AltKategori, string? CantaTuru)[]
+    {
+        ("El Çantası", null, "el"),
+        ("Omuz Çantası", null, "omuz"),
+        ("Süet Çanta", "Süet Çanta", null)
+    };
+    (string Ad, string? AltKategori, string? CantaTuru)[] AltKategoriBaglantilari(string[] adlar) =>
+        adlar.Select(ad => (Ad: ad, AltKategori: (string?)ad, CantaTuru: (string?)null)).ToArray();
+
+    var ayakkabiMenuBaglantilari = AltKategoriBaglantilari(
+        ViewData["AyakkabiAltKategorileri"] as string[] ?? Array.Empty<string>());
+    var sayfaAltKategoriBaglantilari = kategori switch
+    {
+        "Kadın Giyim" => AltKategoriBaglantilari(giyimAltKategorileri),
+        "Çanta" => cantaMenuBaglantilari,
+        "Ayakkabı" => ayakkabiMenuBaglantilari,
+        _ => Array.Empty<(string Ad, string? AltKategori, string? CantaTuru)>()
+    };
+    var detay = ViewData["DetayUrun"] as LuzdeButik.Models.Urun;
+    var renkAdlari = ViewData["RenkAdlari"] as IReadOnlyDictionary<int, string>;
+    var uyelikSayfasi = ViewData["UyelikSayfasi"] as LuzdeButik.Services.MagazaUyelikSayfasi;
+    var arama = ViewData["Arama"] as string;
+    var aramaAcik = !string.IsNullOrWhiteSpace(arama);
+    var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var cantaTuru = Context.Request.Query["cantaTuru"].ToString();
+    var cantaFiltreBasligi = kategori == "Çanta" && altKategori is null && detay is null && !aramaAcik
+        ? cantaMenuBaglantilari.FirstOrDefault(baglanti => baglanti.CantaTuru == cantaTuru).Ad
+        : null;
+    bool AltKategoriSecili((string Ad, string? AltKategori, string? CantaTuru) baglanti) =>
+        baglanti.CantaTuru is null
+            ? altKategori == baglanti.AltKategori
+            : cantaFiltreBasligi == baglanti.Ad;
+
+    var katalogUrunleri = cantaFiltreBasligi is null
+        ? Model
+        : Model.Where(urun => turkce.CompareInfo.IndexOf(
+            " " + urun.Ad + " ", " " + cantaFiltreBasligi + " ",
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0)
+            .ToList();
+    var anaSayfa = kategori is null && detay is null && uyelikSayfasi is null && !aramaAcik;
+    var anaSayfaYolu = Url.Content("~/");
+    var yeniGelenler = ViewData["YeniGelenler"] as List<LuzdeButik.Models.Urun> ?? Model;
+    var baslik = aramaAcik
+        ? "Arama sonuçları"
+        : cantaFiltreBasligi ?? altKategori ?? (kategori == "Kadın Giyim" ? "Giyim" : kategori) ?? "Yeni Gelenler";
+    var sayfaBasligi = uyelikSayfasi?.Tur switch
+    {
+        "hesap" => "Hesabım",
+        "kayit" => "Üye Ol",
+        "giris" => "Üye Girişi",
+        _ => detay?.Ad ?? (anaSayfa ? "Ana Sayfa" : baslik)
+    };
+    var koleksiyon = kategori switch
+    {
+        "Kadın Giyim" => "giyim",
+        "Çanta" => "canta",
+        "Ayakkabı" => "ayakkabi",
+        _ => ""
+    };
+    const string giyimKapakDosyasi = "kapak-siyah-beyaz.jpg";
+    var ilkKapakDosyasi = System.IO.File.Exists(System.IO.Path.Combine(
+        Ortam.WebRootPath, "luzde-magaza", "kapak-bordo.png"))
+        ? "kapak-bordo.png"
+        : "kapak-kirmizi.jpg";
+    var vitrinDosyasi = new[] { "sezon-seckisi.webp", "sezon_seckisi.png", "sezon_seckisi.webp.png" }
+        .FirstOrDefault(ad => System.IO.File.Exists(System.IO.Path.Combine(Ortam.WebRootPath, "luzde-magaza", ad)));
+    var vitrinYolu = vitrinDosyasi is null ? null : Url.Content($"~/luzde-magaza/{vitrinDosyasi}");
+    var studyoVar = anaSayfa && vitrinYolu is not null && System.IO.File.Exists(
+        System.IO.Path.Combine(Ortam.WebRootPath, "luzde-magaza", "sezon_studyo.webp"));
+    var studyoYolu = Url.Content("~/luzde-magaza/sezon_studyo.webp");
+    var cantaGorseli = anaSayfa
+        ? Model.FirstOrDefault(urun => urun.Kategori == "Çanta" && !string.IsNullOrWhiteSpace(urun.FotografYolu))?.FotografYolu
+        : null;
+    var adres = "Gazi Yaşargil Cad. Parkmavera 1 Sitesi A6 No: 15BE, Kayabaşı, Başakşehir / İstanbul";
+    var yolTarifi = "https://www.google.com/maps/search/?api=1&query=" +
+        Uri.EscapeDataString("Luzde Moda Boutique, " + adres);
+}
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@sayfaBasligi | Luzde Moda Boutique</title>
+    <style>
+        :root {
+            --metin: #252a31;
+            --ikincil-metin: #505963;
+            --cizgi: #dce2e9;
+            --mavi: #475e7b;
+            --serif: "Instrument Serif", Georgia, serif;
+            --kenar: clamp(22px, 5vw, 100px);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; color: var(--metin); background: #fff; font: 15px/1.5 system-ui, sans-serif; }
+        a { color: inherit; text-decoration: none; }
+        button, select, input { color: inherit; font: inherit; }
+        button, summary { cursor: pointer; }
+        a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: 4px;
+        }
+
+        .magaza-baslik {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            color: var(--metin);
+            background: #fff;
+            border-bottom: 1px solid var(--cizgi);
+        }
+
+        .ana-sayfa .magaza-baslik {
+            position: fixed;
+            inset: 0 0 auto;
+            color: #fff;
+            background: linear-gradient(#22344c68, transparent);
+            border-color: transparent;
+        }
+
+        .ana-sayfa .magaza-baslik:has(details[open]),
+        .ana-sayfa .magaza-baslik.kaydirildi {
+            color: var(--metin);
+            background: #fff;
+            border-color: var(--cizgi);
+        }
+
+        .ust-satir {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 16px;
+            min-height: 70px;
+            padding: 0 var(--kenar);
+        }
+
+        .marka {
+            grid-area: 1 / 2;
+            justify-self: center;
+            display: grid;
+            justify-items: center;
+            gap: 4px;
+        }
+
+        .marka-adi {
+            font: 400 clamp(26px, 3vw, 45px)/1 var(--serif);
+            letter-spacing: .25em;
+            padding-left: .25em;
+        }
+
+        .marka-etiketi {
+            font-size: .55rem;
+            line-height: 1;
+            letter-spacing: .29em;
+            padding-left: .29em;
+        }
+
+        .ust-menu {
+            grid-area: 1 / 1;
+            display: flex;
+            gap: clamp(12px, 2.4vw, 34px);
+            align-items: center;
+            font-size: .86rem;
+        }
+
+        .ust-menu > a, .ust-menu summary, .ust-iletisim {
+            width: max-content;
+            padding-block: 10px;
+            white-space: nowrap;
+        }
+
+        .ust-menu summary { list-style: none; }
+        .ust-menu summary::-webkit-details-marker { display: none; }
+        .ust-menu summary::after {
+            content: none;
+            display: inline-block;
+            width: 5px;
+            height: 5px;
+            margin: 0 1px 3px 8px;
+            border: solid currentColor;
+            border-width: 0 1px 1px 0;
+            transform: rotate(45deg);
+        }
+
+        .ust-menu > a:hover, .ust-menu summary:hover, .ust-menu [aria-current="page"], .ust-iletisim:hover {
+            text-decoration: underline;
+            text-underline-offset: 5px;
+        }
+
+        .ust-iletisim { grid-area: 1 / 3; justify-self: end; font-size: .86rem; }
+
+        .giyim-paneli {
+            position: absolute;
+            inset: 100% 0 auto;
+            color: var(--metin);
+            background: #fff;
+            border-top: 1px solid var(--cizgi);
+            box-shadow: 0 16px 25px #24354d1c;
+        }
+
+        .giyim-paneli-icerik {
+            display: grid;
+            grid-template-columns: minmax(155px, .8fr) 1.1fr 1.2fr;
+            align-items: center;
+            gap: 28px;
+            max-width: 1620px;
+            margin: 0 auto;
+            padding: 32px var(--kenar);
+        }
+
+        .giyim-paneli h2 { margin: 0 0 8px; font: 400 clamp(25px, 3vw, 38px)/1.12 var(--serif); }
+        .giyim-tumu { text-decoration: underline; text-underline-offset: 5px; }
+        .giyim-paneli ul {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: repeat(3, auto);
+            grid-auto-flow: column;
+            gap: 12px 18px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+        .giyim-paneli li a {
+            display: inline-block;
+             padding: 4px 0;
+             background: linear-gradient(#171717, #171717) left bottom / 0% 1px no-repeat;
+             transition: background-size 250ms ease;
+           }
+
+        .giyim-paneli li a:is(:hover, :focus-visible, [aria-current="page"]) {
+              text-decoration: none;
+             background-size: 100% 1px;
+            }
+
+             @@media (prefers-reduced-motion: reduce) {
+              .giyim-paneli li a { transition: none; }
+                }
+
+          
+
+        
+
+        .sezon, .urunler { position: relative; }
+        .sezon-seridi, .urun-seridi {
+            display: flex;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+        }
+
+        .sezon-seridi::-webkit-scrollbar, .urun-seridi::-webkit-scrollbar { display: none; }
+        .sezon-gorseli {
+            position: relative;
+            isolation: isolate;
+            display: grid;
+            align-items: center;
+            flex: 0 0 100%;
+            min-width: 0;
+            height: 100vh;
+            height: 100svh;
+            overflow: hidden;
+            color: #fff;
+            background: linear-gradient(160deg, #7b90ab, #7589a4 65%, #8398b3);
+            scroll-snap-align: start;
+        }
+
+        .sezon-katmanli { touch-action: pan-y pinch-zoom; }
+        .sezon-katmanli:focus-visible { outline-offset: -4px; }
+
+        .vitrin-sahne {
+            position: absolute;
+            z-index: -2;
+            inset: 0;
+            display: grid;
+            grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+            place-items: center;
+            perspective: 1400px;
+            pointer-events: none;
+        }
+
+        .vitrin-gorseli {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center;
+            transform: translate3d(var(--hareket-x, 0px), var(--hareket-y, 0px), 0)
+                       rotateX(var(--egim-x, 0deg)) rotateY(var(--egim-y, 0deg));
+            transition: transform .24s ease-out;
+        }
+
+
+        .vitrin-tuvali {
+            position: relative;
+            width: 100%;
+            width: min(100%, 167svh);
+            aspect-ratio: 4 / 3;
+            isolation: isolate;
+        }
+
+        .vitrin-tuvali > .vitrin-kapak {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transform: none;
+        }
+
+        .vitrin-canli {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            perspective: 1500px;
+            transition: opacity .1s ease;
+        }
+
+        .vitrin-hareketli .vitrin-canli { opacity: 1; }
+        .vitrin-dunya, .vitrin-plan, .vitrin-plan img { position: absolute; inset: 0; }
+        .vitrin-dunya { transform-style: preserve-3d; }
+
+        .vitrin-plan {
+            will-change: transform;
+            transform: translate3d(
+                calc(var(--bakis-x, 0) * var(--plan-x)),
+                calc(var(--bakis-y, 0) * var(--plan-y)),
+                calc(var(--bakis-derinlik, 0) * var(--plan-z))
+            ) rotateY(calc(var(--bakis-x, 0) * var(--plan-egim, 0deg)));
+        }
+
+        .vitrin-plan img { display: block; width: 100%; height: 100%; }
+        .vitrin-fon {
+            --plan-x: -.6%;
+            --plan-y: -.3%;
+            --plan-z: 0px;
+        }
+
+        .vitrin-fon img { transform: scale(1.025); }
+
+        .vitrin-plan-trenckot {
+            --plan-x: .8%;
+            --plan-y: .4%;
+            --plan-z: 12px;
+            --plan-egim: 1.6deg;
+            transform-origin: 63% 43%;
+        }
+
+        .vitrin-plan-babet {
+            --plan-x: 1.85%;
+            --plan-y: .7%;
+            --plan-z: 21px;
+            --plan-egim: 2.2deg;
+            transform-origin: 83% 57%;
+        }
+
+        .vitrin-plan-canta {
+            --plan-x: 4.2%;
+            --plan-y: 1.3%;
+            --plan-z: 39px;
+            --plan-egim: 4.4deg;
+            transform-origin: 44% 75%;
+        }
+
+        .vitrin-plan-trenckot::before,
+        .vitrin-plan-babet::before,
+        .vitrin-plan-canta::before {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+        }
+
+        .vitrin-plan-trenckot::before {
+            left: 54%;
+            top: 23%;
+            width: 20%;
+            height: 34%;
+            background: #283e5780;
+            filter: blur(13px);
+        }
+
+        .vitrin-plan-babet::before {
+            left: 72%;
+            top: 59%;
+            width: 24%;
+            height: 2.6%;
+            background: #28374473;
+            filter: blur(5px);
+        }
+
+        .vitrin-plan-canta::before {
+            left: 26%;
+            top: 80.8%;
+            width: 37%;
+            height: 2.7%;
+            background: #27324080;
+            filter: blur(6px);
+        }
+
+        .vitrin-kesit-trenckot {
+            clip-path: polygon(
+                49.86% 43.92%, 50.41% 40.61%, 51.17% 35.91%, 52.00% 30.48%, 52.69% 26.34%, 53.38% 23.48%,
+                54.21% 22.10%, 55.52% 20.99%, 56.98% 19.71%, 58.49% 18.32%, 59.60% 17.03%, 60.70% 16.94%,
+                64.36% 17.03%, 65.19% 17.50%, 66.51% 19.06%, 68.37% 20.63%, 70.17% 22.28%, 70.86% 24.13%,
+                71.48% 27.53%, 72.10% 31.95%, 73.07% 39.50%, 74.38% 49.63%, 73.76% 52.12%, 71.82% 55.89%,
+                71.06% 56.45%, 66.23% 56.54%, 66.23% 59.67%, 63.95% 57.83%, 62.98% 57.83%, 62.91% 62.71%,
+                60.77% 65.19%, 60.77% 56.54%, 58.63% 56.63%, 57.18% 56.08%, 55.18% 54.79%, 50.48% 52.95%,
+                50.35% 50.64%, 50.21% 48.16%
+            );
+        }
+
+
+        .vitrin-kesit-babet {
+            clip-path: polygon(
+                71.89% 58.20%, 71.89% 56.35%, 72.24% 53.96%, 72.65% 51.47%, 73.14% 49.91%, 73.55% 49.54%,
+                74.59% 49.72%, 76.10% 50.37%, 77.83% 51.20%, 78.94% 51.75%, 79.28% 50.00%, 79.77% 48.99%,
+                80.39% 48.71%, 81.42% 48.80%, 83.01% 49.45%, 85.01% 50.55%, 86.88% 51.66%, 88.60% 52.95%,
+                90.12% 53.68%, 90.88% 53.31%, 91.85% 52.85%, 92.40% 53.13%, 92.75% 53.59%, 92.68% 54.14%,
+                91.99% 54.42%, 92.89% 54.79%, 93.99% 55.52%, 94.06% 56.08%, 93.44% 56.26%, 92.33% 55.71%,
+                93.09% 56.81%, 93.99% 57.83%, 94.48% 58.75%, 94.75% 59.48%, 94.54% 60.04%, 93.51% 60.41%,
+                90.47% 60.59%, 88.26% 60.59%, 87.36% 60.87%, 85.22% 61.14%, 80.52% 61.23%, 77.42% 60.96%,
+                75.00% 60.50%, 72.79% 59.94%, 72.10% 59.58%
+            );
+        }
+
+
+        .vitrin-kesit-canta-govde {
+            clip-path: polygon(
+                29.42% 52.85%, 29.90% 52.49%, 32.25% 52.39%, 35.98% 52.49%, 40.88% 52.49%, 45.03% 52.58%,
+                49.24% 52.39%, 53.80% 52.49%, 58.08% 52.49%, 58.49% 52.95%, 58.63% 55.25%, 58.56% 57.55%,
+                58.22% 59.85%, 57.39% 62.34%, 57.53% 62.80%, 57.94% 63.81%, 58.01% 64.46%, 57.73% 65.01%,
+                58.77% 67.96%, 59.88% 71.27%, 60.77% 74.59%, 61.46% 77.99%, 62.09% 80.57%, 62.02% 81.40%,
+                61.67% 81.68%, 59.81% 81.86%, 57.60% 82.04%, 47.51% 81.95%, 37.36% 82.04%, 29.49% 81.95%,
+                26.45% 81.68%, 25.90% 81.40%, 26.04% 80.02%, 26.52% 77.26%, 27.28% 74.13%, 27.97% 71.27%,
+                29.35% 67.13%, 30.25% 65.19%, 29.70% 65.01%, 29.35% 64.73%, 29.35% 64.55%, 30.46% 64.00%,
+                30.52% 63.44%, 30.80% 62.62%, 30.04% 60.50%, 29.63% 58.75%, 29.42% 56.35%
+            );
+        }
+
+
+        .vitrin-kesit-canta-kulp {
+            clip-path: polygon(
+                37.02% 52.95%, 37.15% 51.01%, 37.22% 48.99%, 37.43% 47.24%, 37.78% 45.30%, 38.19% 43.55%,
+                38.74% 41.80%, 39.50% 40.24%, 40.33% 38.95%, 41.30% 37.94%, 42.27% 37.20%, 43.23% 36.74%,
+                44.27% 36.56%, 45.17% 36.74%, 46.13% 37.11%, 47.03% 37.85%, 47.86% 38.77%, 48.62% 40.06%,
+                49.24% 41.53%, 49.65% 43.19%, 50.14% 44.84%, 50.48% 46.69%, 50.69% 48.53%, 50.83% 50.55%,
+                50.83% 52.85%, 50.48% 53.87%, 50.07% 54.05%, 49.72% 53.22%, 49.65% 51.01%, 49.45% 48.90%,
+                49.24% 46.87%, 48.90% 45.03%, 48.48% 43.19%, 47.93% 41.53%, 47.38% 40.33%, 46.62% 39.41%,
+                45.93% 38.77%, 45.03% 38.40%, 44.06% 38.21%, 43.23% 38.31%, 42.27% 38.77%, 41.51% 39.32%,
+                40.68% 40.24%, 40.06% 41.44%, 39.57% 42.73%, 39.16% 44.20%, 38.88% 45.86%, 38.60% 47.51%,
+                38.33% 49.45%, 38.12% 51.29%, 38.12% 52.85%, 37.85% 53.50%, 37.29% 53.59%
+            );
+        }
+
+        .sezon-gorseli::after {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            inset: 0;
+            background: linear-gradient(90deg, #283c56ba 0%, #344a6640 30%, transparent 56%);
+            pointer-events: none;
+        }
+
+        .sezon-metin { padding: 80px var(--kenar) 56px; }
+        .sezon-metin h1, .sezon-metin h2 {
+            margin: 0 0 22px;
+            font: italic 400 clamp(44px, 6vw, 96px)/.98 var(--serif);
+            letter-spacing: -.04em;
+        }
+
+        .sezon-metin a {
+            display: inline-flex;
+            align-items: center;
+            gap: 18px;
+            min-height: 44px;
+            border-bottom: 1px solid currentColor;
+        }
+
+        .kesfet-ok {
+            position: relative;
+            width: 14px;
+            height: 10px;
+        }
+
+        .kesfet-ok::before,
+        .kesfet-ok::after { content: ""; position: absolute; }
+        .kesfet-ok::before { inset: 4px 1px auto 0; border-top: 1px solid; }
+        .kesfet-ok::after {
+            top: 1px;
+            right: 1px;
+            width: 7px;
+            height: 7px;
+            border: solid;
+            border-width: 1px 1px 0 0;
+            transform: rotate(45deg);
+        }
+
+        .vitrin-ipucu {
+            margin: 14px 0 0;
+            font-size: .8rem;
+        }
+
+        .vitrin-ipucu .dokun { display: none; }
+        .ekran-okuyucu {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        .sezon-canta { background: linear-gradient(135deg, #516580, #8598ae); }
+        .sezon-canta .vitrin-sahne { inset: 9% 6% 8% 42%; }
+        .sezon-canta .vitrin-gorseli { max-width: 620px; }
+        .sezon-canta .vitrin-gorseli.canta-kapagi { width: min(100%, 56vh); max-height: 70vh; height: auto; }
+        .ok {
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border: 1px solid var(--cizgi);
+            border-radius: 50%;
+            background: #fff;
+            font: 23px/1 system-ui, sans-serif;
+        }
+
+        .ok:disabled { opacity: .42; cursor: default; }
+        .sezon-oklar { position: absolute; right: var(--kenar); bottom: 26px; display: flex; gap: 8px; }
+        .sezon-oklar .ok { color: #fff; border-color: #ffffff90; background: #2c3f5766; }
+        .noktalar { position: absolute; inset: auto 0 26px; display: flex; justify-content: center; pointer-events: none; }
+        .noktalar button {
+            display: grid;
+            place-items: center;
+            width: 26px;
+            height: 26px;
+            padding: 0;
+            color: #fff;
+            background: transparent;
+            border: none;
+            pointer-events: auto;
+        }
+
+        .noktalar button::after { content: ""; width: 7px; height: 7px; border: 1px solid #fff; border-radius: 50%; }
+        .noktalar [aria-current="true"]::after { background: #fff; }
+
+        .urunler, .kategori-listesi { width: min(calc(100% - 2 * var(--kenar)), 1320px); margin: 0 auto; padding: 52px 0 60px; }
+        .urunler, .iletisim { scroll-margin-top: 84px; }
+        .liste-basligi, .katalog-araclari { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
+        .liste-basligi h2, .katalog-araclari h1, .iletisim h2 {
+            margin: 0;
+            font: 400 clamp(30px, 4vw, 48px)/1.08 var(--serif);
+            letter-spacing: -.025em;
+        }
+
+        .urun-oklar, .katalog-kontrolleri { display: flex; align-items: center; gap: 8px; }
+        .urun-seridi { gap: 16px; }
+        .urun-kutu {
+            min-width: 0;
+            perspective: 900px;
+        }
+
+        .urun-seridi .urun-kutu { flex: 0 0 calc((100% - 48px) / 4); scroll-snap-align: start; }
+        .urun {
+            position: relative;
+            transform: rotateX(var(--egim-x, 0deg)) rotateY(var(--egim-y, 0deg));
+            transition: transform .2s ease-out;
+        }
+
+        .urun-gorsel {
+            position: relative;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            aspect-ratio: 4 / 5;
+            background: #fff;
+            color: var(--ikincil-metin);
+        }
+
+        .urun-gorsel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+        [data-katalog] .kart-foto-alani.katalog-yakin-plan > [data-kart-foto] {
+            transform: scale(1.4);
+            transform-origin: 50% 32%;
+        }
+        .urun h3 { margin: 10px 0 2px; font: 500 .93rem/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+        .urun p { margin: 0; color: var(--ikincil-metin); font-size: .87rem; }
+        .urun-baglantisi::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+        .urun-baglantisi:focus-visible::after { outline: 2px solid var(--mavi); outline-offset: -3px; }
+        .urun:hover .urun-baglantisi { text-decoration: underline; text-underline-offset: 3px; }
+        .kart-foto-ok {
+            position: absolute;
+            z-index: 2;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 33px;
+            height: 33px;
+            padding: 0 0 2px;
+            color: var(--metin);
+            border: 1px solid var(--cizgi);
+            border-radius: 50%;
+            background: #fffffff2;
+            font: 24px/1 system-ui, sans-serif;
+        }
+
+       .kart-foto-ok.onceki { left: 7px; }
+       .kart-foto-ok.sonraki { right: 7px; }
+       .kart-foto-ok:disabled { opacity: .45; cursor: default; }
+
+               [data-katalog] .kart-foto-ok {
+                display: none;
+            }
+         
+         
+         
+        .kart-foto-noktalar { display: flex; justify-content: center; }
+        .kart-foto-noktalar button { position: relative; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; }
+        .kart-foto-noktalar button::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #c4cbd4; }
+        .kart-foto-noktalar [aria-pressed="true"]::after { background: var(--mavi); }
+
+        [data-katalog] .kart-foto-noktalar.katalog-foto-cizgisi {
+            position: relative;
+            flex: 0 0 100%;
+            width: 100%;
+            gap: 0;
+        }
+
+        [data-katalog] .katalog-foto-cizgisi::before,
+        [data-katalog] .katalog-foto-cizgisi::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            height: 2px;
+            pointer-events: none;
+        }
+
+        [data-katalog] .katalog-foto-cizgisi::before {
+            inset-inline: 0;
+            background: #dfe4e9;
+        }
+
+        [data-katalog] .katalog-foto-cizgisi::after {
+            left: var(--katalog-foto-konum, 0%);
+            width: var(--katalog-foto-pay, 100%);
+            background: #252a31;
+        }
+
+        [data-katalog] .kart-foto-noktalar.katalog-foto-cizgisi button {
+            flex: 1 1 0;
+            min-width: 0;
+            height: 15px;
+        }
+
+        [data-katalog] .kart-foto-noktalar.katalog-foto-cizgisi button::after {
+            content: none;
+        }
+
+        @@media (prefers-reduced-motion: no-preference) {
+            [data-katalog] .katalog-foto-cizgisi::after { transition: left .15s ease-out; }
+        }
+
+        @@media (pointer: coarse) {
+            [data-katalog] .kart-foto-noktalar.katalog-foto-cizgisi button { min-height: 44px; }
+        }
+        .bos-durum { color: var(--ikincil-metin); margin-block: 18px 0; }
+
+        .sayfa-yolu {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px 12px;
+            margin: 0 0 18px;
+            font-size: .85rem;
+        }
+
+        .sayfa-yolu a { text-decoration: underline; text-underline-offset: 4px; }
+        .kategori-kapak {
+            margin-bottom: 24px;
+            padding: clamp(22px, 4vw, 52px);
+            color: var(--koleksiyon-metin, #2b405a);
+            background: var(--koleksiyon-zemin, #e9eef4);
+        }
+
+        [data-koleksiyon="giyim"],
+        [data-koleksiyon="canta"],
+        [data-koleksiyon="ayakkabi"] { --koleksiyon-zemin: #e3edf5; --koleksiyon-metin: #253f58; }
+        .kategori-kapak h1 {
+            margin: 0;
+            font: 400 clamp(40px, 6.2vw, 76px)/1.04 var(--serif);
+            letter-spacing: -.04em;
+        }
+
+        .alt-kategoriler,
+        .renk-listesi { display: flex; flex-wrap: wrap; gap: 8px; }
+        .alt-kategoriler { margin-top: 24px; }
+        .alt-kategoriler a,
+        .renk-listesi a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 42px;
+            padding: 5px 13px;
+            border: 1px solid #4352644f;
+            border-radius: 30px;
+            font-size: .85rem;
+        }
+
+        .alt-kategoriler a:hover,
+        .renk-listesi a:hover { border-color: currentColor; }
+        .alt-kategoriler [aria-current="page"],
+        .renk-listesi [aria-current="page"] {
+            border-color: var(--koleksiyon-metin, var(--mavi));
+            background: var(--koleksiyon-metin, var(--mavi));
+            color: #fff;
+        }
+
+        .katalog-sayisi { margin: 0; color: var(--ikincil-metin); font-size: .88rem; }
+        .katalog-araclari { flex-wrap: wrap; }
+        .katalog-kontrolleri { flex-wrap: wrap; }
+        .katalog-kontrolleri :is(button, select), .katalog-filtre :is(button, input) {
+            padding: 7px 10px;
+            border: 1px solid var(--cizgi);
+            border-radius: 0;
+            background: #fff;
+        }
+
+        .katalog-izgara { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 16px; }
+        .katalog-filtre {
+            position: fixed;
+            inset: 0 0 0 auto;
+            margin: 0;
+            padding: 24px;
+            width: min(360px, 100%);
+            height: 100%;
+            max-height: 100%;
+            border: 0;
+            color: var(--metin);
+        }
+
+        .katalog-filtre::backdrop { background: #1e2a4290; }
+        .katalog-filtre-baslik { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+        .katalog-filtre h2 { margin: 0; font: 27px var(--serif); }
+        .katalog-filtre label { display: grid; gap: 6px; margin: 20px 0; }
+
+        .urun-detay { width: min(calc(100% - 2 * var(--kenar)), 1190px); margin: 0 auto; padding: 36px 0 60px; }
+        .detay-icerik { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(22px, 5vw, 78px); }
+        .detay-fotolar .urun-gorsel { aspect-ratio: 1; }
+        .detay-fotolar .kart-foto-noktalar { justify-content: start; gap: 9px; margin-block-start: 12px; }
+        .detay-fotolar .kart-foto-noktalar button {
+            width: 60px;
+            height: 60px;
+            border: 1px solid var(--cizgi);
+            background: #f1f3f5;
+        }
+        .detay-fotolar .kart-foto-noktalar [aria-pressed="true"] { border: 2px solid var(--mavi); }
+        .detay-fotolar .kart-foto-noktalar button::after { display: none; }
+        .detay-fotolar .kart-foto-noktalar img { width: 100%; height: 100%; object-fit: contain; }
+        .detay-bilgi { padding-top: 8px; }
+        .detay-bilgi h1 {
+            margin: 0;
+            font: 400 clamp(38px, 5vw, 64px)/1.08 var(--serif);
+            letter-spacing: -.04em;
+            overflow-wrap: anywhere;
+        }
+        .detay-fiyat { margin: 12px 0 24px; font-size: 1.15rem; }
+        .detay-bilgi h2 { margin: 0 0 8px; font-size: .95rem; }
+        .detay-bilgi section { margin-top: 24px; }
+        .beden-listesi {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+            gap: 8px;
+            padding: 0;
+            margin: 0;
+            list-style: none;
+        }
+        .beden-listesi li { display: grid; gap: 2px; padding: 8px; border: 1px solid var(--cizgi); text-align: center; }
+        .beden-listesi span { color: var(--ikincil-metin); font-size: .78rem; }
+
+        .iletisim {
+            display: flex;
+            justify-content: space-between;
+            align-items: end;
+            flex-wrap: wrap;
+            gap: 22px;
+            padding: 34px var(--kenar) 40px;
+            border-top: 1px solid var(--cizgi);
+            background: #f5f7fa;
+            scroll-margin-top: 86px;
+        }
+
+        .iletisim nav { display: flex; flex-wrap: wrap; gap: 18px; }
+        .iletisim address { margin-top: 8px; color: var(--ikincil-metin); font-style: normal; }
+        .iletisim a { text-decoration: underline; text-underline-offset: 5px; }
+
+        .iletisim .luzde-odev-notu {
+    grid-column: 1 / -1;
+    flex: 0 0 100%;
+    margin: 0;
+    padding: 12px 16px;
+    background: #e3edf5;
+    color: #253f58;
+    font-size: .95rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+        @@media (min-aspect-ratio: 17/10) and (min-width: 761px) {
+            .vitrin-tuvali {
+                mask-image: linear-gradient(90deg, transparent, #000 4%, #000 95%, transparent);
+            }
+        }
+
+        @@media (max-width: 760px) {
+            .ust-satir {
+                grid-template-columns: 1fr auto 1fr;
+                row-gap: 2px;
+                min-height: 76px;
+                padding-top: 10px;
+            }
+
+            .ust-menu { grid-area: 2 / 1 / 3 / 4; justify-content: center; gap: 20px; }
+            .ust-iletisim { font-size: .75rem; }
+            .giyim-paneli-icerik { grid-template-columns: 1fr; gap: 18px; padding-block: 20px; }
+            .giyim-paneli-gorsel { display: none; }
+            .sezon-gorseli { height: 100svh; align-items: end; }
+            .sezon-ana { background: radial-gradient(ellipse at 57% 30%, #9cb0c8, #7c94b0 52%, #415974 100%); }
+            .vitrin-sahne, .sezon-canta .vitrin-sahne { inset: 85px 0 26%; }
+
+            .vitrin-tuvali {
+                width: min(100%, max(0px, calc((74svh - 85px) * 4 / 3)));
+                mask-image: linear-gradient(180deg, transparent, #000 11%, #000 83%, transparent);
+            }
+            .vitrin-canli { perspective: 650px; }
+            .vitrin-plan-canta { --plan-x: 7.3%; --plan-z: 36px; }
+            .vitrin-plan-babet { --plan-x: 2.15%; --plan-z: 18px; }
+            .sezon-gorseli::after { background: linear-gradient(0deg, #24384da0, transparent 48%); }
+            .sezon-metin { padding: 0 var(--kenar) clamp(62px, 10svh, 100px); }
+            .sezon-metin h1, .sezon-metin h2 { font-size: clamp(44px, 11.5vw, 62px); margin-bottom: 12px; }
+            .vitrin-ipucu .dokun { display: inline; }
+            .vitrin-ipucu .fare { display: none; }
+            .sezon-oklar, .noktalar { bottom: 17px; }
+            .sezon-oklar .ok { width: 31px; height: 31px; }
+            .urunler, .kategori-listesi, .urun-detay { padding-block: 28px 36px; }
+            .urunler, .iletisim { scroll-margin-top: 100px; }
+            .urun-seridi .urun-kutu { flex-basis: calc((100% - 16px) / 2); }
+            .katalog-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .detay-icerik { grid-template-columns: 1fr; }
+        }
+
+        @@media (pointer: coarse) {
+            .vitrin-ipucu .dokun { display: inline; }
+            .vitrin-ipucu .fare { display: none; }
+        }
+
+        @@media (max-width: 760px) and (max-height: 550px) {
+            .sezon-metin h1 br { display: none; }
+            .sezon-metin h1 { font-size: clamp(35px, 9vw, 48px); }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .vitrin-gorseli, .urun { transition: none; transform: none; }
+            .vitrin-canli, .vitrin-ipucu { display: none; }
+            .sezon-katmanli { touch-action: auto; }
+        }
+        #urunler[data-yeni-gelenler] .kart-foto-ok,
+        #urunler[data-yeni-gelenler] .kart-foto-noktalar {
+            display: none;
+        }
+
+        #urunler[data-yeni-gelenler] .urun-seridi {
+            scroll-snap-type: none;
+            scroll-behavior: auto;
+            overflow-anchor: none;
+            overscroll-behavior-inline: contain;
+        }
+
+        #urunler[data-yeni-gelenler] .urun-kutu {
+            flex-basis: clamp(168px, 17vw, 254px);
+        }
+    </style>
+    <style data-luzde-kategori-menusu-stili="3">
+        .giyim-paneli.ek-kategori-paneli {
+            max-height: 70vh;
+            max-height: 70dvh;
+            overflow: auto;
+            scrollbar-gutter: stable;
+        }
+
+        .giyim-paneli-icerik.ek-kategori-icerik {
+            grid-template-columns: minmax(0, 1fr);
+            align-items: start;
+            gap: clamp(20px, 5vw, 68px);
+        }
+
+        .ek-kategori-icerik:has(.ek-kategori-gorseli) {
+            grid-template-columns: minmax(165px, .78fr) minmax(0, 1.22fr);
+        }
+
+        .giyim-paneli .ek-kategori-listesi {
+            grid-template-columns: 1fr;
+            grid-template-rows: none;
+            grid-auto-flow: row;
+            gap: 3px 12px;
+            margin-block-start: 14px;
+        }
+
+        .ek-kategori-tumu {
+            display: inline-block;
+            margin-block-start: 16px;
+        }
+
+        .ek-kategori-gorselleri {
+            --gorsel-araligi: clamp(8px, 1.6vw, 20px);
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: calc((100% - var(--gorsel-araligi) - var(--gorsel-araligi)) / 3);
+            justify-content: end;
+            align-items: start;
+            gap: var(--gorsel-araligi);
+            min-width: 0;
+        }
+
+        .ek-kategori-gorseli {
+            display: block;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .ek-kategori-gorseli img {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 4 / 5;
+            object-fit: contain;
+        }
+
+        @@media (max-width: 760px) {
+            .ust-menu:has([data-luzde-ek-kategori-menusu]) {
+                flex-wrap: wrap;
+                gap: 0 clamp(8px, 3vw, 20px);
+            }
+
+            .ek-kategori-icerik:has(.ek-kategori-gorseli) { grid-template-columns: minmax(0, 1fr); }
+            .giyim-paneli .ek-kategori-listesi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .ek-kategori-gorselleri { justify-content: start; }
+        }
+    </style>
+    <link rel="stylesheet" href="~/luzde-magaza/ust-menu.css" asp-append-version="true" />
+    <script src="~/luzde-magaza/ust-menu.js" asp-append-version="true" defer></script>
+
+<style>
+    .urun-detay {
+        width: min(calc(100% - 2 * clamp(16px, 3vw, 48px)), 1440px);
+    }
+
+    .urun-detay .detay-icerik {
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+        grid-template-areas: "fotolar bilgi" "fotolar ozellik";
+        grid-template-rows: auto 1fr;
+        align-items: start;
+        gap: 22px clamp(24px, 4vw, 62px);
+    }
+
+    .detay-fotolar { grid-area: fotolar; min-width: 0; }
+    .urun-detay .detay-icerik .detay-bilgi {
+        grid-area: bilgi;
+        align-self: start;
+        padding: 0;
+    }
+
+    .urun-detay .detay-bilgi h1 {
+        font-size: clamp(26px, 3vw, 40px);
+        line-height: 1.12;
+    }
+    .urun-detay .detay-fiyat { margin: 8px 0 18px; font-size: 1rem; }
+    .urun-detay .detay-bilgi section { margin-top: 16px; }
+    .urun-detay .renk-listesi a { min-height: 32px; padding: 3px 10px; }
+
+    .detay-fotolar .urun-gorsel { background: #fff; }
+    .detay-fotolar .kart-foto-ok { display: none; }
+    .detay-fotolar .kart-foto-noktalar button {
+        width: clamp(48px, 17vw, 64px);
+        height: auto;
+        aspect-ratio: 4 / 5;
+        padding: 2px;
+        overflow: hidden;
+        border: 1px solid transparent;
+        background: #f6f6f6;
+    }
+    .detay-fotolar .kart-foto-noktalar button[aria-pressed="true"] {
+        border: 1px solid var(--metin);
+    }
+
+    .urun-detay .luzde-sepet-ekle { margin-top: 18px; padding-top: 0; border-top: 0; }
+    .urun-detay .luzde-sepet-bedenler { display: flex; flex-wrap: wrap; gap: 8px; }
+    .urun-detay .luzde-sepet-beden { min-width: 60px; min-height: 44px; padding: 4px 8px; }
+    .urun-detay .luzde-sepet-ekle .luzde-sepet-dugme:not(:disabled) {
+        background: #112537;
+    }
+
+    .detay-ozellikler { grid-area: ozellik; border-block: 1px solid var(--cizgi); }
+    .detay-ozellikler summary { padding: 14px 0; }
+    .detay-ozellikler ul { margin: 0 0 15px; padding-inline-start: 20px; }
+
+    @@media (min-width: 761px) {
+        .detay-fotolar [data-foto-karti]:has(.kart-foto-noktalar) {
+            display: grid;
+            grid-template-columns: clamp(54px, 6vw, 94px) minmax(0, 1fr);
+            align-items: start;
+            gap: clamp(10px, 2vw, 26px);
+        }
+        .detay-fotolar .urun-gorsel { grid-area: 1 / 2; }
+        .detay-fotolar .kart-foto-noktalar {
+            grid-area: 1 / 1;
+            display: grid;
+            justify-content: stretch;
+            margin: 0;
+        }
+        .detay-fotolar .kart-foto-noktalar button { width: 100%; }
+    }
+
+    @@media (max-width: 760px) {
+        .urun-detay .detay-icerik {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "fotolar" "bilgi" "ozellik";
+            grid-template-rows: auto;
+        }
+    }
+</style>
+
+
+
+
+</head>
+<body class="@(anaSayfa ? "ana-sayfa" : "kategori-sayfasi")">
+    <header class="magaza-baslik" data-magaza-menu>
+        <div class="ust-satir">
+            <a class="marka" href="@anaSayfaYolu" aria-label="Luzde ana sayfa">
+                <span class="marka-adi">LUZDE</span>
+                <span class="marka-etiketi">MODA BOUTIQUE</span>
+            </a>
+            <nav class="ust-menu" aria-label="Mağaza menüsü">
+                <details>
+                    <summary>Giyim</summary>
+                    <div class="giyim-paneli">
+                        <div class="giyim-paneli-icerik">
+                            <div>
+                                <h2>Giyim</h2>
+                                <a class="giyim-tumu" asp-action="Index" asp-route-kategori="Kadın Giyim"
+                                   aria-current="@(kategori == "Kadın Giyim" && altKategori is null ? "page" : null)">Tümünü Gör</a>
+                            </div>
+                            <ul>
+                                @foreach (var ad in giyimAltKategorileri)
+                                {
+                                    <li>
+                                        <a asp-action="Index" asp-route-kategori="Kadın Giyim" asp-route-altKategori="@ad"
+                                           aria-current="@(ad == altKategori ? "page" : null)">@ad</a>
+                                    </li>
+                                }
+                            </ul>
+                            <a class="giyim-paneli-gorsel" asp-controller="Home" asp-action="Index"
+                               asp-route-kategori="Kadın Giyim" aria-label="Giyim koleksiyonunu aç"
+                               style="width: 100%; max-width: 400px; min-width: 0; justify-self: center;">
+                                <img src="~/luzde-magaza/kapak-siyah-beyaz-ortali.png"
+                                     asp-append-version="true" alt="Siyah ceket ve pantolonlu model"
+                                     style="display: block; width: 100%; height: auto;" />
+                            </a>
+                        </div>
+                    </div>
+                </details>
+                @foreach (var menu in new[]
+                {
+                    (Kategori: "Çanta", Baglantilar: cantaMenuBaglantilari,
+                        Gorsel: "menu-canta-vitrin.jpg", GorselAlt: "Omuzda taşınan siyah çanta"),
+                    (Kategori: "Ayakkabı", Baglantilar: ayakkabiMenuBaglantilari,
+                        Gorsel: "menu-ayakkabi-vitrin.jpg", GorselAlt: "Ayakkabı koleksiyonu")
+                })
+                {
+                    <details data-luzde-ek-kategori-menusu>
+                        <summary aria-current="@(kategori == menu.Kategori ? "page" : null)">@menu.Kategori</summary>
+                        <div class="giyim-paneli ek-kategori-paneli">
+                            <div class="giyim-paneli-icerik ek-kategori-icerik">
+                                <div>
+                                    <h2>@menu.Kategori</h2>
+                                    <ul class="ek-kategori-listesi">
+                                        @foreach (var tur in menu.Baglantilar)
+                                        {
+                                            var seciliTur = kategori == menu.Kategori && AltKategoriSecili(tur);
+                                            <li>
+                                                <a asp-action="Index" asp-route-kategori="@menu.Kategori"
+                                                   asp-route-altKategori="@tur.AltKategori" asp-route-cantaTuru="@tur.CantaTuru"
+                                                   aria-current="@(seciliTur ? "page" : null)">@tur.Ad</a>
+                                            </li>
+                                        }
+                                    </ul>
+                                    <a class="giyim-tumu ek-kategori-tumu" asp-action="Index" asp-route-kategori="@menu.Kategori"
+                                       aria-current="@(kategori == menu.Kategori && altKategori is null && cantaFiltreBasligi is null ? "page" : null)">Tümünü Gör</a>
+                                </div>
+                                @{
+                                    var gorselSecenekleri = menu.Kategori == "Çanta"
+                                        ? new (string Dosya, string Alt, int Genislik, int Yukseklik)[]
+                                        {
+                                            (menu.Gorsel, menu.GorselAlt, 735, 866),
+                                            ("menu-canta-vitrin-2.jpg", "Taş zeminde kahverengi çanta", 735, 961),
+                                            ("menu-canta-vitrin-3.jpg", "Siyah sandalyede krem çanta", 736, 978)
+                                        }
+                                        : new (string Dosya, string Alt, int Genislik, int Yukseklik)[]
+                                        {
+                                            (menu.Gorsel, menu.GorselAlt, 735, 913),
+                                            ("menu-ayakkabi-vitrin-2.jpg", "Taş korkulukta siyah bantlı babetler", 736, 919)
+                                        };
+                                    var panelGorselleri = gorselSecenekleri
+                                        .Where(gorsel => Ortam.WebRootFileProvider
+                                            .GetFileInfo("luzde-magaza/" + gorsel.Dosya).Exists)
+                                        .ToList();
+                                }
+                                @if (panelGorselleri.Count > 0)
+                                {
+                                    <div class="ek-kategori-gorselleri">
+                                        @foreach (var gorsel in panelGorselleri)
+                                        {
+                                            <a class="ek-kategori-gorseli" asp-action="Index" asp-route-kategori="@menu.Kategori"
+                                               aria-label="@(menu.Kategori + " koleksiyonunu aç")">
+                                                <img src="@Url.Content("~/luzde-magaza/" + gorsel.Dosya)" alt="@gorsel.Alt"
+                                                     width="@gorsel.Genislik" height="@gorsel.Yukseklik"
+                                                     loading="lazy" decoding="async" />
+                                            </a>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </details>
+                }
+            </nav>
+            <partial name="_LuzdeUstIslemler" />
+        </div>
+    </header>
+
+    <main>
+        @if (uyelikSayfasi is not null)
+        {
+            <partial name="_LuzdeUyelik" model="uyelikSayfasi" />
+        }
+        else if (anaSayfa)
+        {
+<style>
+    .luzde-kapak {
+        position: relative;
+        height: calc(100vh - 12px);
+        height: calc(100svh - 12px);
+        overflow: hidden;
+        isolation: isolate;
+        color: #fff;
+        background: #471d24;
+        touch-action: pan-y pinch-zoom;
+    }
+    .kapak-slayt {
+        --ust: 80px;
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .75s ease;
+        background: var(--sol) left / 50% 100% no-repeat,
+                    var(--sag) right / 50% 100% no-repeat;
+    }
+    .kapak-slayt.etkin { opacity: 1; pointer-events: auto; }
+    .kapak-kirmizi {
+        --ust: 0px;
+        --odak: 39%;
+        --sol: linear-gradient(#981818, #851113 60%, #9e1514);
+        --sag: linear-gradient(#b72e23, #9b1512 64%, #ad1917);
+    }
+    .kapak-siyah-beyaz {
+        --odak: 50%;
+        --sol: linear-gradient(#585858, #767676 64%, #d5d5d5);
+        --sag: linear-gradient(#626262, #696969 64%, #dadada);
+    }
+    .kapak-mavi-gri {
+        --odak: 78%;
+        --sol: linear-gradient(#9cb3c3, #1c2d35 60%, #536d7e);
+        --sag: linear-gradient(#f4feff, #24323a 64%, #2b3a3b);
+    }
+    .kapak-foto {
+        position: absolute;
+        top: var(--ust);
+        left: 50%;
+        width: auto;
+        height: calc(100% - var(--ust));
+        transform: translateX(-50%);
+        mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    }
+    .kapak-slayt:not(.kapak-kirmizi)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0007, transparent 25%, transparent 55%, #000a);
+    pointer-events: none;
+}
+
+
+
+
+
+
+.luzde-kapak {
+    height: 100vh;
+    height: 100svh;
+}
+
+.kapak-foto {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    transform: none;
+    mask-image: none;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    .kapak-yazi { position: absolute; z-index: 1; inset: auto 20px 10%; text-align: center; }
+    .kapak-yazi h2 { margin: 0; font-size: clamp(24px, 3vw, 40px); }
+    .kapak-yazi p { margin: 4px 0; font-size: 13px; }
+    .kapak-yazi a {
+        display: inline-block;
+        padding: 10px 0;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+    .kapak-ok {
+        position: absolute;
+        z-index: 2;
+        top: 50%;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        background: transparent;
+       color: rgba(0, 0, 0, 0.55);
+        font-size: 22px;
+        text-shadow: none;
+        transform: translateY(-50%);
+    }
+    .kapak-ok[data-kapak-yon="-1"] { left: clamp(4px, 2vw, 28px); }
+    .kapak-ok[data-kapak-yon="1"] { right: clamp(4px, 2vw, 28px); }
+    .kapak-cizgiler { position: absolute; z-index: 2; inset: auto 0 0; display: none; }
+    .kapak-cizgiler button { position: relative; flex: 1; height: 22px; border: 0; background: transparent; }
+    .kapak-cizgiler button::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 3px;
+        background: #fff5;
+    }
+    .kapak-cizgiler button[aria-current="true"]::after { background: #fff; }
+    @@media (max-width: 760px) {
+        .kapak-foto { width: 100%; object-fit: cover; object-position: var(--odak) top; mask-image: none; }
+    }
+    @@media (prefers-reduced-motion: reduce) {
+        .kapak-slayt { transition: none; }
+    }
+
+
+    .kapak-kirmizi .kapak-foto { filter: none; }
+</style>
+
+<section class="luzde-kapak" data-luzde-kapak aria-label="Sezon vitrini" style="height: calc(100svh - 9px);">
+    @{
+        var kapaklar = new[]
+        {
+            (Dosya: ilkKapakDosyasi, Sinif: "kapak-kirmizi", Baslik: "İlk Siparişe %10",
+                Aciklama: "Üyelere özel · Yakında", Alt: "Kırmızı fonda siyah ceketli model"),
+            (Dosya: giyimKapakDosyasi, Sinif: "kapak-siyah-beyaz", Baslik: "Giyim",
+                Aciklama: "", Alt: "Siyah-beyaz karede pantolonlu model"),
+            (Dosya: "kapak-mavi-gri.jpg", Sinif: "kapak-mavi-gri", Baslik: "Dış Giyim",
+                Aciklama: "", Alt: "Mavi-gri fonda lacivert kabanlı model")
+        };
+    }
+
+    <h1 class="ekran-okuyucu">Luzde Moda Boutique</h1>
+    
+    @for (var i = 0; i < kapaklar.Length; i++)
+{
+    var kapak = kapaklar[i];
+
+    var dosyaAdlari = kapak.Sinif switch
+    {
+        "kapak-kirmizi" => new[] { "kapak-okaliptus.png" },
+        "kapak-siyah-beyaz" => new[] { "kapak-siyah-beyaz-ortali.png" },
+        "kapak-mavi-gri" => new[] { "kapak-mavi-gri-ortali.png" },
+        _ => Array.Empty<string>()
+    };
+
+    var dosyaAdi = dosyaAdlari.FirstOrDefault(ad =>
+        Ortam.WebRootFileProvider.GetFileInfo("luzde-magaza/" + ad).Exists)
+        ?? kapak.Dosya;
+
+    var yol = Url.Content("~/luzde-magaza/" + dosyaAdi);
+
+    <article class="kapak-slayt @kapak.Sinif @(i == 0 ? "etkin" : null)"
+             aria-hidden="@(i == 0 ? "false" : "true")"
+             inert="@(i == 0 ? null : "inert")">
+
+        <img class="kapak-foto"
+             src="@yol"
+             asp-append-version="true"
+             alt="@kapak.Alt"
+             draggable="false" />
+
+        <div class="kapak-yazi">
+            <h2>@kapak.Baslik</h2>
+
+            @if (!string.IsNullOrWhiteSpace(kapak.Aciklama))
+            {
+                <p>@kapak.Aciklama</p>
+            }
+
+            <a href="#urunler">Koleksiyonu keşfet</a>
+        </div>
+    </article>
+}
+    }
+    <button class="kapak-ok" type="button" data-kapak-yon="-1" aria-label="Önceki kapak">‹</button>
+    <button class="kapak-ok" type="button" data-kapak-yon="1" aria-label="Sonraki kapak">›</button>
+    <div class="kapak-cizgiler">
+        @for (var i = 0; i < kapaklar.Length; i++)
+        {
+            <button type="button" data-kapak-sira="@i" aria-label="@(kapaklar[i].Baslik)"
+                    aria-current="@(i == 0 ? "true" : "false")"></button>
+        }
+    </div>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const kapak = document.querySelector("[data-luzde-kapak]");
+    const slaytlar = [...kapak.querySelectorAll(".kapak-slayt")];
+    const secimler = [...kapak.querySelectorAll("[data-kapak-sira]")];
+    let sira = 0;
+
+    function goster(yeniSira) {
+        sira = (yeniSira + slaytlar.length) % slaytlar.length;
+        slaytlar.forEach((slayt, i) => {
+            const etkin = i === sira;
+            slayt.classList.toggle("etkin", etkin);
+            slayt.setAttribute("aria-hidden", String(!etkin));
+            slayt.inert = !etkin;
+            secimler[i].setAttribute("aria-current", String(etkin));
+        });
+    }
+
+    try {
+        const anahtar = "luzde.photo.opening";
+        const onceki = sessionStorage.getItem(anahtar);
+        sira = /^[012]$/.test(onceki) ? (Number(onceki) + 1) % slaytlar.length : 0;
+        sessionStorage.setItem(anahtar, String(sira));
+    } catch {}
+    goster(sira);
+
+    kapak.querySelectorAll("[data-kapak-yon]").forEach(dugme => {
+        dugme.addEventListener("click", () => goster(sira + Number(dugme.dataset.kapakYon)));
+    });
+    secimler.forEach((dugme, i) => dugme.addEventListener("click", () => goster(i)));
+
+    let dokunus;
+    kapak.addEventListener("pointerdown", olay => {
+        if (olay.pointerType !== "touch" || olay.target.closest("button, a")) return;
+        dokunus = { id: olay.pointerId, x: olay.clientX, y: olay.clientY };
+        kapak.setPointerCapture(olay.pointerId);
+    });
+    kapak.addEventListener("pointerup", olay => {
+        if (olay.pointerId !== dokunus?.id) return;
+        const yatay = olay.clientX - dokunus.x;
+        const dikey = olay.clientY - dokunus.y;
+        dokunus = undefined;
+        if (Math.abs(yatay) > 44 && Math.abs(yatay) > Math.abs(dikey) * 1.25) {
+            goster(sira + (yatay < 0 ? 1 : -1));
+        }
+    });
+    kapak.addEventListener("pointercancel", () => { dokunus = undefined; });
+
+    const gelenler = document.querySelector("#urunler[data-yeni-gelenler]");
+    if (!gelenler) return;
+    const anaIcerik = gelenler.closest("main");
+    let bolumGorundu = false;
+
+    window.addEventListener("scroll", () => {
+        const gorunuyor = window.scrollY > 2 && !anaIcerik?.hidden &&
+            gelenler.getBoundingClientRect().top <= window.innerHeight * 0.85;
+        if (gorunuyor && !bolumGorundu) goster(sira + 1);
+        bolumGorundu = gorunuyor;
+    }, { passive: true });
+});
+</script>
+
+            <section class="urunler" id="urunler" data-yeni-gelenler aria-labelledby="urunler-baslik">
+                <div class="liste-basligi">
+                    <h2 id="urunler-baslik">Koleksiyonu Keşfet</h2>
+                    @if (yeniGelenler.Count > 1)
+                    {
+                        <div class="urun-oklar">
+                            <button class="ok" type="button" data-yon="-1" aria-label="Önceki ürünler" disabled>‹</button>
+                            <button class="ok" type="button" data-yon="1" aria-label="Sonraki ürünler">›</button>
+                        </div>
+                    }
+                </div>
+                @if (yeniGelenler.Count == 0)
+                {
+                    <p class="bos-durum">Henüz ürün eklenmedi.</p>
+                }
+                else
+                {
+                    <div class="urun-seridi" data-serit tabindex="0" aria-label="Yeni gelen ürünler">
+                        @foreach (var urun in yeniGelenler)
+                        {
+                            <div class="urun-kutu" data-derinlik>
+                                <partial name="_VitrinUrunKarti" model="urun" />
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        }
+        else if (detay is not null)
+        {
+            var bedenler = detay.Kategori switch
+            {
+                "Ayakkabı" => new[] { "36", "37", "38", "39", "40" },
+                "Kadın Giyim" => detay.NumaraStoklari.Select(s => s.Numara).OrderBy(s => s).ToArray(),
+                _ => Array.Empty<string>()
+            };
+
+            <section class="urun-detay" data-koleksiyon="@koleksiyon" aria-labelledby="detay-baslik">
+                <nav class="sayfa-yolu" aria-label="Sayfa konumu">
+                    <a href="@anaSayfaYolu">Ana Sayfa</a>
+                    <span aria-hidden="true">/</span>
+                    <a asp-action="Index" asp-route-kategori="@detay.Kategori">
+                        @(detay.Kategori == "Kadın Giyim" ? "Giyim" : detay.Kategori)
+                    </a>
+                </nav>
+                <div class="detay-icerik">
+                    <div class="detay-fotolar">
+                        <partial name="_VitrinUrunKarti" model="detay" />
+                    </div>
+                    <div class="detay-bilgi">
+                        <h1 id="detay-baslik">@detay.Ad</h1>
+                        <p class="detay-fiyat">@detay.Fiyat.ToString("N2", turkce) TL</p>
+                        @if (renkAdlari?.Count > 0)
+                        {
+                            <section aria-labelledby="renk-baslik">
+                                <h2 id="renk-baslik">Renk</h2>
+                                <div class="renk-listesi">
+                                    @foreach (var renk in renkAdlari)
+                                    {
+                                        <a asp-action="Detay" asp-route-id="@renk.Key"
+                                           aria-current="@(renk.Key == detay.Id ? "page" : null)">@renk.Value</a>
+                                    }
+
+
+                                    <details class="detay-ozellikler">
+    <summary>Ürün Özellikleri</summary>
+    <ul>
+        <li>Kategori · @(detay.Kategori == "Kadın Giyim" ? "Giyim" : detay.Kategori)</li>
+        @if (!string.IsNullOrWhiteSpace(detay.Renk))
+        {
+            <li>Renk · @detay.Renk</li>
+        }
+    </ul>
+</details>
+
+
+
+
+
+
+
+
+
+                                </div>
+                            </section>
+                        }
+                        @if (bedenler.Length > 0)
+                        {
+                            <section aria-labelledby="beden-baslik">
+                                <h2 id="beden-baslik">@(detay.Kategori == "Ayakkabı" ? "Numara ve stok" : "Beden ve stok")</h2>
+                                <ul class="beden-listesi">
+                                    @foreach (var beden in bedenler)
+                                    {
+                                        var stok = detay.NumaraStoklari.FirstOrDefault(s => s.Numara == beden);
+                                        var etiket = detay.Kategori == "Kadın Giyim"
+                                            ? beden switch { "36" => "36 (S)", "38" => "38 (M)", "40" => "40 (L)", "42" => "42 (XL)", _ => beden }
+                                            : beden;
+                                        var stokMetni = stok is null ? "Kayıt yok" : stok.StokAdedi == 0 ? "Tükendi" : $"{stok.StokAdedi} adet";
+                                        <li><strong>@etiket</strong><span>@stokMetni</span></li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="kategori-listesi" data-katalog data-koleksiyon="@koleksiyon" aria-labelledby="kategori-baslik">
+                <div class="kategori-kapak">
+                    <h1 id="kategori-baslik"
+    class="@(altKategori is not null || cantaFiltreBasligi is not null || aramaAcik ? "katalog-ust-baslik" : "katalog-gizli-baslik")">
+    @baslik
+</h1>
+
+@if (aramaAcik)
+{
+    <p>“@arama” için sonuçlar</p>
+}
+
+<div class="katalog-araclari katalog-ust-satir">
+    @if (sayfaAltKategoriBaglantilari.Length > 0)
+    {
+        <nav class="alt-kategoriler" aria-label="Alt kategoriler">
+            <a asp-action="Index" asp-route-kategori="@kategori"
+               aria-current="@(altKategori is null && cantaFiltreBasligi is null ? "page" : null)">Tümünü Görüntüle</a>
+
+            @foreach (var tur in sayfaAltKategoriBaglantilari)
+            {
+                <a asp-action="Index" asp-route-kategori="@kategori"
+                   asp-route-altKategori="@tur.AltKategori" asp-route-cantaTuru="@tur.CantaTuru"
+                   aria-current="@(AltKategoriSecili(tur) ? "page" : null)">@tur.Ad</a>
+            }
+        </nav>
+    }
+
+    <p class="katalog-sayisi" data-urun-sayisi hidden></p>
+
+    <div class="katalog-kontrolleri">
+        <button type="button" data-filtre-ac disabled="@(katalogUrunleri.Count == 0)">Filtrele</button>
+
+        <details class="katalog-siralama">
+            <summary>Sırala</summary>
+            <select data-sirala size="3" aria-label="Ürünleri sırala"
+                    disabled="@(katalogUrunleri.Count == 0)">
+                <option value="yeni">En yeni</option>
+                <option value="artan">En düşük fiyat</option>
+                <option value="azalan">En yüksek fiyat</option>
+            </select>
+        </details>
+
+        <div class="katalog-gorunum" role="group" aria-label="Görünüm">
+            <span>Görünüm</span>
+            <label>
+                <input type="radio" name="katalog-sutun" value="2" aria-label="Sırada 2 ürün" />
+                <span>2</span>
+            </label>
+            <label>
+                <input type="radio" name="katalog-sutun" value="4" aria-label="Sırada 4 ürün" checked />
+                <span>4</span>
+            </label>
+            <label>
+                <input type="radio" name="katalog-sutun" value="6" aria-label="Sırada 6 ürün" />
+                <span>6</span>
+            </label>
+        </div>
+    </div>
+</div>
+               
+
+                <div class="katalog-izgara" data-izgara>
+                    @foreach (var urun in katalogUrunleri)
+                    {
+                        <div class="urun-kutu" data-derinlik
+                             data-fiyat="@urun.Fiyat.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                            <partial name="_VitrinUrunKarti" model="urun" />
+                        </div>
+                    }
+                </div>
+                <p class="bos-durum" data-sonuc role="status" hidden="@(katalogUrunleri.Count > 0)">
+                    @(katalogUrunleri.Count == 0 && !aramaAcik
+                        ? "Bu kategoriye henüz ürün eklenmedi."
+                        : "Bu aramaya veya filtreye uygun ürün bulunamadı.")
+                </p>
+
+                @if (katalogUrunleri.Count > 0)
+                {
+                    <dialog class="katalog-filtre" aria-labelledby="filtre-baslik">
+                        <form method="dialog">
+                            <div class="katalog-filtre-baslik">
+                                <h2 id="filtre-baslik">Filtrele</h2>
+                                <button type="submit" value="kapat" formnovalidate aria-label="Kapat">×</button>
+                            </div>
+                            <label>En düşük fiyat (TL) <input type="number" name="enDusuk" min="0" step="0.01" /></label>
+                            <label>En yüksek fiyat (TL) <input type="number" name="enYuksek" min="0" step="0.01" /></label>
+                            <button type="reset">Temizle</button>
+                            <button type="submit" value="uygula">Uygula</button>
+                        </form>
+                    </dialog>
+                }
+            </section>
+        }
+
+
+
+
+@if (anaSayfa)
+{
+    <nav class="anasayfa-koleksiyon" aria-label="Koleksiyon kategorileri">
+        <a asp-controller="Home" asp-action="Index" asp-route-kategori="Çanta">
+            <img src="@Url.Content("~/luzde-magaza/koleksiyon-canta.jpg")" alt="" loading="lazy" />
+            <span>ÇANTA</span>
+        </a>
+
+        <a asp-controller="Home" asp-action="Index" asp-route-kategori="Kadın Giyim" asp-route-altKategori="Etek">
+            <img src="@Url.Content("~/luzde-magaza/koleksiyon-etek.jpg")" alt="" loading="lazy" />
+            <span>ETEK</span>
+        </a>
+
+        <a class="trenckot-genis" asp-controller="Home" asp-action="Index"
+            asp-route-kategori="Kadın Giyim" asp-route-altKategori="Trençkot">
+             <img src="@Url.Content("~/luzde-magaza/koleksiyon-trenckot.jpg")" alt="" loading="lazy" />
+             <span>TRENÇKOT</span>
+</a>
+                     
+    </nav>
+}
+
+
+            @if (anaSayfa)
+        {
+            <section class="luzde-instagram" aria-labelledby="luzde-instagram-baslik">
+                <div class="luzde-instagram-baslik">
+                    <h2 id="luzde-instagram-baslik">Instagram’da Luzde</h2>
+                    <a href="https://www.instagram.com/luzde.modaboutique/" target="_blank" rel="noopener">
+                        @@luzde.modaboutique ↗
+                    </a>
+                </div>
+
+                <div class="luzde-instagram-fotograflar">
+                    <img src="@Url.Content("~/luzde-magaza/galeri-canta.jpg")"
+                         alt="Taş zeminde kahverengi çanta" loading="lazy" />
+                    <img src="@Url.Content("~/luzde-magaza/galeri-takim.jpg")"
+                         alt="Adaçayı yeşili takım" loading="lazy" />
+                    <img src="@Url.Content("~/luzde-magaza/galeri-ayakkabi.jpg")"
+                         alt="Siyah bantlı babetler" loading="lazy" />
+                </div>
+            </section>
+        }
+    </main>
+
+    <footer class="iletisim luzde-alt-iletisim" id="iletisim">
+    <div>
+        <a class="luzde-alt-marka" href="@anaSayfaYolu">
+            LUZDE
+            <small>MODA BOUTIQUE</small>
+        </a>
+        <address>@adres</address>
+        <a href="@yolTarifi" target="_blank" rel="noopener">Yol tarifi ↗</a>
+    </div>
+
+    <nav aria-label="Sipariş ve destek">
+        <h2>Sipariş ve destek</h2>
+        <a id="luzde-kargo-link" href="#kargom-nerede" hidden>Kargom Nerede?</a>
+    </nav>
+
+    <nav aria-label="Kategoriler">
+        <h2>Kategoriler</h2>
+        <a asp-controller="Home" asp-action="Index" asp-route-kategori="Kadın Giyim">Giyim</a>
+        <a asp-controller="Home" asp-action="Index" asp-route-kategori="Çanta">Çanta</a>
+        <a asp-controller="Home" asp-action="Index" asp-route-kategori="Ayakkabı">Ayakkabı</a>
+    </nav>
+    <p class="luzde-odev-notu">Bu site bir ödev projesidir, satış yapılmamaktadır. Görseller yalnızca eğitim amaçlı kullanılmıştır.</p>
+</footer>
+    <script src="~/luzde-magaza/yeni-gelenler-otomatik.js" asp-append-version="true"></script>
+    <script>
+        const ust = document.querySelector("[data-magaza-menu]");
+        const kategoriMenuleri = [...ust.querySelectorAll(".ust-menu > details")];
+
+        function digerMenuleriKapat(acikKalacak) {
+            for (const menu of kategoriMenuleri) {
+                if (menu !== acikKalacak) menu.open = false;
+            }
+        }
+
+        function menuyuAc(menu) {
+            digerMenuleriKapat(menu);
+            menu.open = true;
+        }
+
+        if (document.body.classList.contains("ana-sayfa")) {
+            function ustBasligiGuncelle() {
+                ust.classList.toggle("kaydirildi", window.scrollY > 28);
+            }
+
+            window.addEventListener("scroll", ustBasligiGuncelle, { passive: true });
+            ustBasligiGuncelle();
+
+            ust.querySelector(".marka")?.addEventListener("pointerenter", olay => {
+                if (olay.pointerType === "mouse" && kategoriMenuleri.length) menuyuAc(kategoriMenuleri[0]);
+            });
+        }
+
+        for (const menu of kategoriMenuleri) {
+            const dugme = menu.querySelector("summary");
+            dugme.addEventListener("pointerenter", olay => {
+                if (olay.pointerType === "mouse") menuyuAc(menu);
+            });
+
+            dugme.addEventListener("click", olay => {
+                if (olay.pointerType === "mouse" && menu.open) {
+                    olay.preventDefault();
+                    return;
+                }
+
+                digerMenuleriKapat(menu);
+            });
+        }
+
+        ust.addEventListener("pointerleave", olay => {
+            if (olay.pointerType !== "mouse") return;
+
+            const acikMenu = kategoriMenuleri.find(menu => menu.open);
+            if (!acikMenu?.querySelector(".giyim-paneli").contains(document.activeElement)) {
+                digerMenuleriKapat();
+            }
+        });
+
+        ust.addEventListener("focusout", olay => {
+            if (!ust.contains(olay.relatedTarget) && !ust.matches(":hover")) digerMenuleriKapat();
+        });
+
+        document.addEventListener("pointerdown", olay => {
+            if (!ust.contains(olay.target)) digerMenuleriKapat();
+        });
+
+        document.addEventListener("keydown", olay => {
+            if (olay.key !== "Escape") return;
+
+            const acikMenu = kategoriMenuleri.find(menu => menu.open);
+            if (acikMenu) {
+                digerMenuleriKapat();
+                acikMenu.querySelector("summary").focus();
+            }
+        });
+
+        const azHareket = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+        for (const kaydirici of document.querySelectorAll("[data-kaydirici]")) {
+            const serit = kaydirici.querySelector("[data-serit]");
+            if (!serit) continue;
+
+            const oklar = kaydirici.querySelectorAll("[data-yon]");
+            const noktalar = kaydirici.querySelectorAll("[data-sira]");
+
+            function durumuGuncelle() {
+                const son = serit.scrollWidth - serit.clientWidth;
+
+                for (const ok of oklar) {
+                    ok.hidden = son <= 1;
+                    ok.disabled = ok.dataset.yon === "-1" ? serit.scrollLeft <= 1 : serit.scrollLeft >= son - 1;
+                }
+
+                const aktif = Math.round(serit.scrollLeft / Math.max(serit.clientWidth, 1));
+                for (const nokta of noktalar) {
+                    nokta.setAttribute("aria-current", String(Number(nokta.dataset.sira) === aktif));
+                }
+            }
+
+            for (const ok of oklar) {
+                ok.addEventListener("click", () => {
+                    serit.scrollBy({
+                        left: Number(ok.dataset.yon) * serit.clientWidth,
+                        behavior: azHareket.matches ? "instant" : "smooth"
+                    });
+                });
+            }
+
+            for (const nokta of noktalar) {
+                nokta.addEventListener("click", () => {
+                    serit.scrollTo({
+                        left: Number(nokta.dataset.sira) * serit.clientWidth,
+                        behavior: azHareket.matches ? "instant" : "smooth"
+                    });
+                });
+            }
+
+            serit.addEventListener("scroll", durumuGuncelle, { passive: true });
+            new ResizeObserver(durumuGuncelle).observe(serit);
+            durumuGuncelle();
+        }
+
+        for (const kart of document.querySelectorAll("[data-foto-karti]")) {
+            const fotograflar = [...kart.querySelectorAll("[data-kart-foto]")];
+            if (fotograflar.length === 0) continue;
+
+            const kartGorseli = kart.querySelector(".kart-foto-alani");
+            const katalogKarti = Boolean(kartGorseli && kart.closest("[data-katalog]"));
+            const yakinPlanVar = katalogKarti && fotograflar.length === 1;
+            const secenekSayisi = yakinPlanVar ? 2 : fotograflar.length;
+            const cizgiPayi = 100 / secenekSayisi;
+
+            let cizgi = null;
+
+            if (katalogKarti) {
+                cizgi = kart.querySelector(".kart-foto-noktalar");
+
+                if (!cizgi) {
+                    cizgi = document.createElement("div");
+                    cizgi.className = "kart-foto-noktalar";
+                    cizgi.setAttribute("aria-label", "Fotoğraf seçimi");
+
+                    const etiketler = yakinPlanVar ? ["Kapak fotoğrafı", "Yakın plan"] : [];
+
+                    for (let sira = 0; sira < secenekSayisi; sira++) {
+                        const dugme = document.createElement("button");
+                        dugme.type = "button";
+                        dugme.dataset.fotoIndeks = String(sira);
+                        dugme.setAttribute("aria-label", etiketler[sira] ?? ("Fotoğraf " + (sira + 1)));
+                        cizgi.append(dugme);
+                    }
+
+                    kartGorseli.after(cizgi);
+                }
+
+                cizgi.setAttribute("role", "group");
+                cizgi.classList.add("katalog-foto-cizgisi");
+                cizgi.style.setProperty("--katalog-foto-pay", cizgiPayi + "%");
+            }
+
+            const oklar = kart.querySelectorAll("[data-foto-yon]");
+            const noktalar = kart.querySelectorAll("[data-foto-indeks]");
+            let secili = 0;
+
+            function fotografiGoster(indeks) {
+                secili = Math.max(0, Math.min(indeks, secenekSayisi - 1));
+                const fotografSirasi = Math.min(secili, fotograflar.length - 1);
+                fotograflar.forEach((foto, sira) => { foto.hidden = sira !== fotografSirasi; });
+                noktalar.forEach((nokta, sira) => nokta.setAttribute("aria-pressed", String(sira === secili)));
+
+                for (const ok of oklar) {
+                    ok.disabled = ok.dataset.fotoYon === "-1" ? secili === 0 : secili === secenekSayisi - 1;
+                }
+
+                if (yakinPlanVar) {
+                    kartGorseli.classList.toggle("katalog-yakin-plan", secili === 1);
+                }
+
+                if (cizgi) {
+                    cizgi.style.setProperty("--katalog-foto-konum", (secili * cizgiPayi) + "%");
+                }
+            }
+
+            for (const ok of oklar) {
+                ok.addEventListener("click", () => fotografiGoster(secili + Number(ok.dataset.fotoYon)));
+            }
+
+            for (const nokta of noktalar) {
+                nokta.addEventListener("click", () => fotografiGoster(Number(nokta.dataset.fotoIndeks)));
+            }
+
+            if (katalogKarti) {
+                kart.addEventListener("pointermove", olay => {
+                    if (olay.pointerType !== "mouse" || olay.target.closest("button")) return;
+
+                    const alan = kartGorseli.getBoundingClientRect();
+                    const x = olay.clientX - alan.left;
+                    const y = olay.clientY - alan.top;
+                    const icinde = x >= 0 && x < alan.width && y >= 0 && y < alan.height;
+                    const sira = icinde ? Math.floor(x / alan.width * secenekSayisi) : 0;
+
+                    if (sira !== secili) fotografiGoster(sira);
+                });
+
+                kart.addEventListener("pointerleave", olay => {
+                    if (olay.pointerType === "mouse" && secili !== 0) fotografiGoster(0);
+                });
+            }
+
+            fotografiGoster(0);
+        }
+
+
+        const katmanliVitrin = document.querySelector("[data-katmanli-vitrin]");
+        const vitrinFonu = katmanliVitrin?.querySelector(".vitrin-fon img");
+
+        if (vitrinFonu) {
+            const darEkran = window.matchMedia("(max-width: 760px)");
+            let hedefX = 0;
+            let hedefY = 0;
+            let hareketCercevesi = null;
+            let surukleme = null;
+
+            function vitriniCiz() {
+                const derinlik = Math.max(Math.abs(hedefX), Math.abs(hedefY));
+                katmanliVitrin.style.setProperty("--bakis-x", hedefX.toFixed(3));
+                katmanliVitrin.style.setProperty("--bakis-y", hedefY.toFixed(3));
+                katmanliVitrin.style.setProperty("--bakis-derinlik", derinlik.toFixed(3));
+                katmanliVitrin.classList.toggle("vitrin-hareketli", derinlik > .035);
+                hareketCercevesi = null;
+            }
+
+            function vitriniHareketEttir(yeniX, yeniY) {
+                hedefX = Math.max(-1, Math.min(1, yeniX));
+                hedefY = Math.max(-1, Math.min(1, yeniY));
+                if (hareketCercevesi === null) hareketCercevesi = requestAnimationFrame(vitriniCiz);
+            }
+
+            function vitrinHazir() {
+                return !azHareket.matches && vitrinFonu.complete && vitrinFonu.naturalWidth > 0;
+            }
+
+            function suruklenebilirGirdi(olay) {
+                return olay.pointerType !== "mouse" || darEkran.matches;
+            }
+
+            katmanliVitrin.addEventListener("pointerdown", olay => {
+                if (!vitrinHazir() || !suruklenebilirGirdi(olay) || !olay.isPrimary ||
+                    olay.button !== 0 || olay.target.closest("a, button")) return;
+
+                surukleme = {
+                    kimlik: olay.pointerId,
+                    x: olay.clientX,
+                    y: olay.clientY,
+                    ilkAci: hedefX,
+                    yatay: false
+                };
+            }, { passive: true });
+
+            katmanliVitrin.addEventListener("pointermove", olay => {
+                if (!vitrinHazir()) return;
+
+                if (surukleme?.kimlik === olay.pointerId) {
+                    const dx = olay.clientX - surukleme.x;
+                    const dy = olay.clientY - surukleme.y;
+
+                    if (!surukleme.yatay) {
+                        if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
+                        if (Math.abs(dy) >= Math.abs(dx)) {
+                            surukleme = null;
+                            return;
+                        }
+
+                        surukleme.yatay = true;
+                        katmanliVitrin.setPointerCapture(olay.pointerId);
+                    }
+
+                    vitriniHareketEttir(surukleme.ilkAci + dx / (katmanliVitrin.clientWidth * .34), 0);
+                    return;
+                }
+
+                if (suruklenebilirGirdi(olay)) return;
+                const kutu = katmanliVitrin.getBoundingClientRect();
+                vitriniHareketEttir(2 * (olay.clientX - kutu.left) / kutu.width - 1,
+                    2 * (olay.clientY - kutu.top) / kutu.height - 1);
+            }, { passive: true });
+
+            for (const tur of ["pointerup", "pointercancel", "lostpointercapture"]) {
+                katmanliVitrin.addEventListener(tur, olay => {
+                    if (surukleme?.kimlik === olay.pointerId) surukleme = null;
+                });
+            }
+
+            katmanliVitrin.addEventListener("pointerleave", olay => {
+                if (!suruklenebilirGirdi(olay)) vitriniHareketEttir(0, 0);
+            });
+
+            katmanliVitrin.addEventListener("keydown", olay => {
+                if (olay.target !== katmanliVitrin || !vitrinHazir()) return;
+                const yon = { ArrowLeft: -.36, ArrowRight: .36 }[olay.key];
+                if (yon === undefined) return;
+
+                olay.preventDefault();
+                vitriniHareketEttir(hedefX + yon, 0);
+            });
+
+            function hareketTercihiniUygula() {
+                if (azHareket.matches) {
+                    katmanliVitrin.removeAttribute("tabindex");
+                    katmanliVitrin.removeAttribute("aria-describedby");
+                    surukleme = null;
+                    vitriniHareketEttir(0, 0);
+                    return;
+                }
+
+                katmanliVitrin.tabIndex = 0;
+                katmanliVitrin.setAttribute("aria-describedby", "vitrin-ipucu");
+            }
+
+            azHareket.addEventListener("change", hareketTercihiniUygula);
+            hareketTercihiniUygula();
+        }
+
+        for (const alan of document.querySelectorAll("[data-derinlik]")) {
+            const vitrin = alan.classList.contains("sezon-gorseli");
+            let cerceve = 0;
+
+            function egimiSifirla() {
+                cancelAnimationFrame(cerceve);
+                alan.style.removeProperty("--egim-x");
+                alan.style.removeProperty("--egim-y");
+                alan.style.removeProperty("--hareket-x");
+                alan.style.removeProperty("--hareket-y");
+            }
+
+            alan.addEventListener("pointermove", olay => {
+                if (olay.pointerType !== "mouse" || azHareket.matches) return;
+
+                cancelAnimationFrame(cerceve);
+                cerceve = requestAnimationFrame(() => {
+                    const kutu = alan.getBoundingClientRect();
+                    const x = (olay.clientX - kutu.left) / kutu.width - .5;
+                    const y = (olay.clientY - kutu.top) / kutu.height - .5;
+
+                    alan.style.setProperty("--egim-x", (y * -7) + "deg");
+                    alan.style.setProperty("--egim-y", (x * 9) + "deg");
+                    if (vitrin) {
+                        alan.style.setProperty("--hareket-x", (x * 18) + "px");
+                        alan.style.setProperty("--hareket-y", (y * 12) + "px");
+                    }
+                });
+            });
+
+            alan.addEventListener("pointerleave", egimiSifirla);
+        }
+
+        const katalog = document.querySelector("[data-katalog]");
+
+        if (katalog?.querySelector("dialog")) {
+            const izgara = katalog.querySelector("[data-izgara]");
+            const urunler = [...izgara.querySelectorAll("[data-fiyat]")];
+            const sirala = katalog.querySelector("[data-sirala]");
+            const filtre = katalog.querySelector("dialog");
+            const form = filtre.querySelector("form");
+            const altFiyat = form.elements.enDusuk;
+            const ustFiyat = form.elements.enYuksek;
+            const sonuc = katalog.querySelector("[data-sonuc]");
+            const urunSayisi = katalog.querySelector("[data-urun-sayisi]");
+            let enDusuk = 0;
+            let enYuksek = Infinity;
+
+            function listeyiGuncelle() {
+                const sirali = [...urunler];
+                if (sirala.value !== "yeni") {
+                    const yon = sirala.value === "artan" ? 1 : -1;
+                    sirali.sort((a, b) => yon * (Number(a.dataset.fiyat) - Number(b.dataset.fiyat)));
+                }
+
+                for (const urun of sirali) {
+                    const fiyat = Number(urun.dataset.fiyat);
+                    urun.hidden = fiyat < enDusuk || fiyat > enYuksek;
+                    izgara.append(urun);
+                }
+
+                const gorunenSayisi = urunler.filter(urun => !urun.hidden).length;
+                sonuc.hidden = gorunenSayisi > 0;
+                urunSayisi.textContent = gorunenSayisi + " ürün";
+            }
+
+            katalog.querySelector("[data-filtre-ac]").addEventListener("click", () => {
+                altFiyat.value = enDusuk === 0 ? "" : enDusuk;
+                ustFiyat.value = enYuksek === Infinity ? "" : enYuksek;
+                ustFiyat.setCustomValidity("");
+                filtre.showModal();
+            });
+            form.addEventListener("input", () => ustFiyat.setCustomValidity(""));
+            form.addEventListener("reset", () => ustFiyat.setCustomValidity(""));
+            form.addEventListener("submit", event => {
+                if (event.submitter?.value !== "uygula") return;
+
+                const yeniAlt = altFiyat.valueAsNumber;
+                const yeniUst = ustFiyat.valueAsNumber;
+                if (Number.isFinite(yeniAlt) && Number.isFinite(yeniUst) && yeniUst < yeniAlt) {
+                    event.preventDefault();
+                    ustFiyat.setCustomValidity("En yüksek fiyat, en düşük fiyattan küçük olamaz.");
+                    ustFiyat.reportValidity();
+                    return;
+                }
+
+                enDusuk = Number.isFinite(yeniAlt) ? yeniAlt : 0;
+                enYuksek = Number.isFinite(yeniUst) ? yeniUst : Infinity;
+                listeyiGuncelle();
+            });
+           sirala.addEventListener("change", () => {
+    listeyiGuncelle();
+
+    const menu = sirala.closest(".katalog-siralama");
+    if (menu) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+    }
+});
+        }
+    </script>
+
+    <style>
+    :root { --luzde-sepet-mavi: #253f58; --luzde-sepet-acik: #e3edf5; }
+    .luzde-sepet-menu {
+        grid-area: 1 / 3; justify-self: end;
+        display: flex; align-items: center; gap: clamp(10px, 2vw, 28px);
+    }
+    #luzde-sepet-baglanti { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; }
+    #luzde-sepet-baglanti:hover { text-decoration: underline; text-underline-offset: 4px; }
+    #luzde-sepet-sayi {
+        display: inline-grid; place-items: center; min-width: 24px; min-height: 24px;
+        padding: 0 5px; border-radius: 20px; font-size: .8rem;
+        background: var(--luzde-sepet-acik); color: var(--luzde-sepet-mavi);
+    }
+    .luzde-sepet-simge { position: relative; margin-top: 3px; width: 14px; height: 14px; border: 1px solid; border-radius: 1px; }
+    .luzde-sepet-simge::before {
+        content: ""; position: absolute; left: 3px; top: -6px; width: 6px; height: 6px;
+        border: 1px solid; border-bottom: 0; border-radius: 4px 4px 0 0;
+    }
+    body.luzde-sepet-acik { display: flex; flex-direction: column; min-height: 100vh; }
+    body.luzde-sepet-acik .magaza-baslik { position: sticky; color: var(--metin); background: #fff; border-color: var(--cizgi); }
+    header.magaza-baslik {
+    border-bottom: none;
+}
+    .detay-bilgi:has(.luzde-sepet-ekle) { align-self: center; }
+    .luzde-sepet-ekle { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--cizgi); }
+    .luzde-sepet-ekle fieldset { min-width: 0; padding: 0; margin: 0 0 18px; border: 0; }
+    .luzde-sepet-ekle legend { margin-bottom: 10px; padding: 0; font-weight: 600; }
+    .luzde-sepet-bedenler { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+    .luzde-sepet-beden {
+        position: relative; display: grid; place-content: center; gap: 2px;
+        min-height: 61px; border: 1px solid var(--cizgi); text-align: center; cursor: pointer;
+    }
+    .luzde-sepet-beden input { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; margin: 0; opacity: 0; }
+    .luzde-sepet-beden:has(:checked) { border-color: var(--luzde-sepet-mavi); background: var(--luzde-sepet-acik); }
+    .luzde-sepet-beden:has(:focus-visible) { outline: 2px solid var(--luzde-sepet-mavi); outline-offset: 3px; }
+    .luzde-sepet-beden:has(:disabled) { background: #f5f7fa; cursor: default; }
+    .luzde-sepet-beden small, .luzde-sepet-secim { color: var(--ikincil-metin); }
+    .luzde-sepet-dugme {
+        width: 100%; min-height: 51px; padding: 10px 18px; border: 0;
+        background: var(--luzde-sepet-mavi); color: #fff; font-weight: 600;
+    }
+    .luzde-sepet-dugme:disabled { background: #edf0f4; color: var(--ikincil-metin); cursor: default; }
+    #sepetim { flex: 1; width: min(calc(100% - 2 * var(--kenar)), 1190px); margin: 0 auto; padding: 36px 0 60px; }
+    #sepetim h1 { margin: 16px 0 24px; font: 400 clamp(42px, 5vw, 64px)/1.05 var(--serif); letter-spacing: -.045em; }
+    #sepetim > a { text-decoration: underline; text-underline-offset: 4px; }
+    dialog#sepetim[open] {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        height: 100dvh;
+        max-height: none;
+        overflow: hidden;
+    }
+
+    #sepetim .luzde-cekmece-basligi { flex-shrink: 0; }
+    #sepetim #luzde-sepet-bos { min-height: 0; overflow-y: auto; }
+
+    #sepetim #luzde-sepet-icerik:not([hidden]) {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        align-items: stretch;
+        gap: 0;
+        padding: 0;
+    }
+
+    #sepetim .luzde-sepet-urunler { overflow-y: auto; padding: 0 20px; }
+    #sepetim .luzde-sepet-ozet {
+        padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--cizgi);
+        background: #fff;
+    }
+
+    #sepetim .luzde-sepet-ozet h2 { margin: 0 0 8px; font-size: 20px; }
+    #sepetim #luzde-satin-al { display: block; margin-top: 12px; background: #223b51; color: #fff; }
+    .luzde-sepet-satir {
+        display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 16px;
+        padding: 18px 0; border-bottom: 1px solid var(--cizgi); align-items: start;
+    }
+    #luzde-sepet-liste { border-top: 1px solid var(--cizgi); }
+    .luzde-sepet-satir img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; border: 1px solid var(--cizgi); }
+    .luzde-sepet-satir h2 { margin: 0; font: 400 clamp(22px, 2.5vw, 29px)/1.1 var(--serif); }
+    .luzde-sepet-secim { margin: 6px 0 12px; font-size: .9rem; }
+    .luzde-sepet-satir strong { white-space: nowrap; }
+    .luzde-sepet-adet { display: inline-flex; align-items: center; border: 1px solid var(--cizgi); }
+    .luzde-sepet-adet span { min-width: 28px; text-align: center; }
+    .luzde-sepet-adet button { width: 40px; height: 42px; border: 0; background: #fff; }
+    .luzde-sepet-adet button:disabled { color: #7a8591; cursor: default; }
+    .luzde-sepet-sil { min-height: 42px; padding: 0 8px; border: 0; background: #fff; text-decoration: underline; }
+    .luzde-sepet-ozet, #luzde-sepet-bos { padding: 26px; background: var(--luzde-sepet-acik); color: var(--luzde-sepet-mavi); }
+    .luzde-sepet-ozet h2 { margin: 0 0 16px; font: 400 30px/1.1 var(--serif); }
+    .luzde-sepet-ozet div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #bccfdf; padding-top: 15px; }
+    .luzde-sepet-mesaj { color: #842638; }
+    .luzde-sepet-mesaj:empty, #luzde-sepet-bilgi:empty { display: none; }
+    #luzde-sepet-bilgi { color: var(--ikincil-metin); }
+    @@media (max-width: 760px) {
+        .luzde-sepet-menu { gap: 8px; font-size: .8rem; }
+        .luzde-sepet-satir { grid-template-columns: 72px minmax(0, 1fr); }
+        .luzde-sepet-satir > strong { grid-column: 2; }
+    }
+    @@media (max-width: 480px) {
+        .luzde-sepet-menu { flex-direction: column; align-items: flex-end; gap: 0; }
+        .luzde-sepet-menu .ust-iletisim { padding: 2px 0; }
+        #luzde-sepet-baglanti { min-height: 26px; }
+        .luzde-sepet-simge { display: none; }
+    }
+</style>
+
+<style>
+    dialog#sepetim {
+        position: fixed;
+        inset: 0 0 0 auto;
+        width: min(100%, clamp(340px, 32.5vw, 720px));
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    dialog#sepetim::backdrop { background: rgb(19 30 43 / 40%); }
+
+    #sepetim .luzde-cekmece-basligi {
+        padding: 10px 22px;
+        border-bottom: 0;
+    }
+
+    #sepetim #luzde-sepet-baslik {
+        margin: 0;
+        font: 400 22px/1.2 var(--serif);
+    }
+
+    #sepetim #luzde-sepet-kapat {
+        width: 44px;
+        height: 44px;
+        margin-inline-end: -8px;
+        background: transparent;
+        border-radius: 0;
+        font: 300 23px/1 system-ui, sans-serif;
+    }
+
+    #sepetim #luzde-sepet-liste { border-top: 0; }
+
+    #sepetim #luzde-sepet-bos {
+        display: grid;
+        flex: 1;
+        align-content: safe center;
+        justify-items: center;
+        gap: 14px;
+        padding: 24px 22px;
+        text-align: center;
+        background: #fff;
+        color: var(--metin);
+    }
+
+    #sepetim #luzde-sepet-bos h2 { font: 400 24px/1.2 var(--serif); }
+
+    #sepetim .luzde-bos-sepet-ikonu {
+        display: block;
+        width: 34px;
+        height: 29px;
+        margin: 9px 0 4px;
+        border-width: 1.5px;
+        border-radius: 3px;
+        color: var(--luzde-sepet-mavi);
+    }
+
+    #sepetim .luzde-bos-sepet-ikonu::before {
+        left: 50%;
+        top: -9px;
+        width: 15px;
+        height: 12px;
+        border-width: 1.5px;
+        border-radius: 9px 9px 0 0;
+        transform: translateX(-50%);
+    }
+
+    #sepetim .luzde-bos-sepet-islemleri {
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+        width: min(68%, 300px);
+        margin-top: 10px;
+    }
+
+    #sepetim .luzde-sepet-giris-linki {
+        padding: 10px 12px;
+        font-size: .85rem;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    #sepetim .luzde-sepet-satir {
+        grid-template-columns: 56px minmax(0, 1fr);
+        gap: 12px;
+        padding: 14px 0;
+        border: 0;
+    }
+
+    #sepetim .luzde-sepet-satir + .luzde-sepet-satir {
+        border-top: 1px solid var(--cizgi);
+    }
+
+    #sepetim .luzde-sepet-satir img {
+        display: block;
+        border: 0;
+        background: #f6f6f6;
+    }
+
+    #sepetim .luzde-sepet-satir h2 {
+        font: 500 .94rem/1.32 system-ui, sans-serif;
+        overflow-wrap: anywhere;
+    }
+
+    #sepetim .luzde-sepet-fiyat {
+        display: block;
+        margin-top: 3px;
+        font-size: .86rem;
+        font-weight: 500;
+    }
+
+    #sepetim .luzde-sepet-secim { margin: 3px 0 0; font-size: .8rem; }
+    #sepetim .luzde-sepet-secim:empty { display: none; }
+    #sepetim .luzde-sepet-adet { border: 0; }
+    #sepetim .luzde-sepet-adet span { min-width: 20px; }
+    #sepetim .luzde-sepet-adet button { width: 34px; background: transparent; }
+    #sepetim .luzde-sepet-sil { background: transparent; font-size: .8rem; }
+
+    #sepetim .luzde-sepet-ozet div {
+        padding: 0;
+        border: 0;
+        font-size: .88rem;
+    }
+
+    #sepetim :is(#luzde-sepet-geri, #luzde-satin-al) {
+        min-height: 44px;
+        background: var(--luzde-sepet-mavi);
+        font-size: .88rem;
+    }
+
+    @@media (max-width: 480px) {
+        dialog#sepetim { width: 100%; }
+    }
+</style>
+
+<dialog id="sepetim" aria-labelledby="luzde-sepet-baslik">
+    <div class="luzde-pencere-basligi luzde-cekmece-basligi">
+        <h1 id="luzde-sepet-baslik" tabindex="-1">Sepetim <span id="luzde-sepet-baslik-sayi">(0)</span></h1>
+        <button id="luzde-sepet-kapat" class="luzde-pencere-kapat" type="button" aria-label="Sepeti kapat">×</button>
+    </div>
+
+    <div id="luzde-sepet-bos">
+        <span class="luzde-sepet-simge luzde-bos-sepet-ikonu" aria-hidden="true"></span>
+        <h2>Sepetin boş</h2>
+        <div class="luzde-bos-sepet-islemleri">
+            <button class="luzde-sepet-dugme" type="button" id="luzde-sepet-geri">Keşfet</button>
+            <a class="luzde-sepet-giris-linki" asp-controller="Home" asp-action="Giris">Giriş Yap</a>
+        </div>
+    </div>
+
+    <div class="luzde-sepet-yerlesim" id="luzde-sepet-icerik" hidden>
+        <div class="luzde-sepet-urunler">
+            <div id="luzde-sepet-liste"></div>
+            <p id="luzde-sepet-bilgi" role="status"></p>
+            <p class="luzde-sepet-mesaj" id="luzde-sepet-hata" role="status"></p>
+        </div>
+
+        <aside class="luzde-sepet-ozet" aria-label="Sipariş özeti">
+            <span id="luzde-sepet-adet" hidden></span>
+            <div><span>Toplam</span><strong id="luzde-sepet-toplam"></strong></div>
+            <button class="luzde-sepet-dugme" id="luzde-satin-al" type="button"
+                    aria-haspopup="dialog" aria-controls="luzde-teslimat">Satın Al</button>
+        </aside>
+    </div>
+</dialog>
+
+<template id="luzde-sepet-ekle-sablon">
+    <form class="luzde-sepet-ekle">
+        <fieldset>
+            <legend>Beden seç</legend>
+            <div class="luzde-sepet-bedenler"></div>
+        </fieldset>
+        <button class="luzde-sepet-dugme" type="submit">Sepete Ekle</button>
+        <p class="luzde-sepet-mesaj" role="status"></p>
+    </form>
+</template>
+
+<template id="luzde-sepet-beden-sablon">
+    <label class="luzde-sepet-beden">
+        <input type="radio" name="luzde-sepet-beden" required />
+        <strong></strong><small></small>
+    </label>
+</template>
+
+<template id="luzde-sepet-satir-sablon">
+    <article class="luzde-sepet-satir">
+        <div><img alt="" loading="lazy" hidden /></div>
+        <div>
+            <h2></h2>
+            <strong class="luzde-sepet-fiyat"></strong>
+            <p class="luzde-sepet-secim"></p>
+            <div class="luzde-sepet-adet">
+                <button type="button" data-islem="-1" aria-label="Adedi azalt">−</button>
+                <span></span>
+                <button type="button" data-islem="1" aria-label="Adedi artır">+</button>
+            </div>
+            <button type="button" class="luzde-sepet-sil" data-islem="sil">Kaldır</button>
+        </div>
+    </article>
+</template>
+
+@if (ViewData["DetayUrun"] is LuzdeButik.Models.Urun luzdeSepetUrunu)
+{
+    var luzdeSepetBedenleri = luzdeSepetUrunu.Kategori == "Ayakkabı"
+        ? new[] { "36", "37", "38", "39", "40" }
+        : luzdeSepetUrunu.NumaraStoklari.Select(stok => stok.Numara).OrderBy(numara => numara).ToArray();
+    var luzdeSepetVerisi = new
+    {
+        id = luzdeSepetUrunu.Id,
+        ad = luzdeSepetUrunu.Ad,
+        renk = luzdeSepetUrunu.Renk,
+        kategori = luzdeSepetUrunu.Kategori,
+        fiyat = luzdeSepetUrunu.Fiyat,
+        foto = Url.Content(luzdeSepetUrunu.FotografYolu),
+        stoklar = luzdeSepetBedenleri.Select(numara => new
+        {
+            numara,
+            adet = luzdeSepetUrunu.NumaraStoklari.FirstOrDefault(stok => stok.Numara == numara)?.StokAdedi
+        })
+    };
+    <script type="application/json" id="luzde-sepet-veri">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(luzdeSepetVerisi))</script>
+}
+
+<script>
+(() => {
+    const bul = id => document.getElementById(id);
+    const magaza = document.querySelector("main");
+    const ustSatir = document.querySelector(".ust-satir");
+    if (!magaza || !ustSatir || document.querySelector(".ust-sepet")) return;
+
+    const depoAnahtari = "luzde-butik-sepet-v1";
+    const para = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" });
+    const fiyatYaz = kurus => para.format(kurus / 100);
+    const sayfa = bul("sepetim");
+    const liste = bul("luzde-sepet-liste");
+    const baglanti = bul("luzde-sepet-baglanti");
+    if (!sayfa || !baglanti) return;
+    baglanti.hidden = false;
+
+    function sepetOku() {
+        try {
+            const kayit = JSON.parse(localStorage.getItem(depoAnahtari) || "[]");
+            return Array.isArray(kayit) ? kayit.filter(satir =>
+                satir && typeof satir.kimlik === "string" &&
+                Number.isSafeInteger(satir.adet) && satir.adet > 0 &&
+                Number.isSafeInteger(satir.kurus) && satir.kurus >= 0) : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function sepetCiz() {
+        const sepet = sepetOku();
+        const adet = sepet.reduce((toplam, satir) => toplam + satir.adet, 0);
+        const toplam = sepet.reduce((tutar, satir) => tutar + satir.kurus * satir.adet, 0);
+        const sayac = bul("luzde-sepet-sayi");
+        sayac.textContent = adet;
+        sayac.hidden = adet === 0;
+        bul("luzde-sepet-baslik-sayi").textContent = "(" + adet + ")";
+        baglanti.setAttribute("aria-label", "Sepetim, " + adet + " ürün");
+        bul("luzde-sepet-adet").textContent = adet + " ürün";
+        bul("luzde-sepet-toplam").textContent = fiyatYaz(toplam);
+        bul("luzde-sepet-bos").hidden = sepet.length > 0;
+        bul("luzde-sepet-icerik").hidden = sepet.length === 0;
+
+        const satirlar = document.createDocumentFragment();
+        for (const kalem of sepet) {
+            const satir = bul("luzde-sepet-satir-sablon").content.firstElementChild.cloneNode(true);
+            satir.dataset.kimlik = kalem.kimlik;
+            satir.querySelector("h2").textContent = kalem.ad;
+            satir.querySelector(".luzde-sepet-secim").textContent = [kalem.renk, kalem.beden].filter(Boolean).join(" · ");
+            satir.querySelector(".luzde-sepet-adet span").textContent = kalem.adet;
+            satir.querySelector('[data-islem="-1"]').disabled = kalem.adet === 1;
+            satir.querySelector('[data-islem="1"]').disabled = kalem.stok != null && kalem.adet >= kalem.stok;
+            satir.querySelector("strong").textContent = fiyatYaz(kalem.kurus * kalem.adet);
+            const foto = satir.querySelector("img");
+            if (kalem.foto) { foto.src = kalem.foto; foto.hidden = false; }
+            satirlar.append(satir);
+        }
+        liste.replaceChildren(satirlar);
+    }
+
+    function sepetKaydet(sepet, mesaj) {
+        try {
+            localStorage.setItem(depoAnahtari, JSON.stringify(sepet));
+        } catch {
+            mesaj.textContent = "Sepet bu tarayıcıda kaydedilemedi.";
+            return false;
+        }
+        mesaj.textContent = "";
+        sepetCiz();
+        return true;
+    }
+
+    function sepetiAc() {
+        if (sayfa.open) return;
+        ustSatir.querySelectorAll(".ust-menu details[open]").forEach(menu => { menu.open = false; });
+        sayfa.showModal();
+        document.body.classList.add("luzde-cekmece-acik");
+        baglanti.setAttribute("aria-expanded", "true");
+        bul("luzde-sepet-baslik").focus({ preventScroll: true });
+    }
+
+    function gorunumuGuncelle() {
+        if (location.hash === "#sepetim") sepetiAc();
+        else if (sayfa.open) sayfa.close();
+    }
+
+    baglanti.addEventListener("click", olay => {
+        if (olay.ctrlKey || olay.metaKey || olay.shiftKey || olay.altKey) return;
+        olay.preventDefault();
+        sepetiAc();
+    });
+    bul("luzde-sepet-kapat").addEventListener("click", () => sayfa.close());
+    bul("luzde-sepet-geri").addEventListener("click", () => sayfa.close());
+    sayfa.addEventListener("click", olay => {
+        if (olay.target === sayfa && olay.clientX < sayfa.getBoundingClientRect().left) sayfa.close();
+    });
+    sayfa.addEventListener("close", () => {
+        if (sayfa.open) return;
+        document.body.classList.remove("luzde-cekmece-acik");
+        baglanti.setAttribute("aria-expanded", "false");
+        if (location.hash === "#sepetim") {
+            history.replaceState(history.state, "", location.pathname + location.search);
+        }
+    });
+
+    liste.addEventListener("click", olay => {
+        const dugme = olay.target.closest("button[data-islem]");
+        if (!dugme) return;
+        const kimlik = dugme.closest("article").dataset.kimlik;
+        const sepet = sepetOku();
+        const sira = sepet.findIndex(kalem => kalem.kimlik === kimlik);
+        if (sira < 0) { sepetCiz(); return; }
+        const kalem = sepet[sira];
+        if (dugme.dataset.islem === "sil") {
+            sepet.splice(sira, 1);
+        } else {
+            const adet = kalem.adet + Number(dugme.dataset.islem);
+            if (adet < 1 || (kalem.stok != null && adet > kalem.stok)) return;
+            kalem.adet = adet;
+        }
+        if (sepetKaydet(sepet, bul("luzde-sepet-hata"))) {
+            bul("luzde-sepet-bilgi").textContent = "";
+            const yeniSatir = Array.from(liste.children).find(satir => satir.dataset.kimlik === kimlik);
+            const yeniDugme = yeniSatir?.querySelector('button[data-islem="' + dugme.dataset.islem + '"]:not(:disabled)');
+            (yeniDugme || yeniSatir?.querySelector('button:not(:disabled)') || bul("luzde-sepet-baslik")).focus({ preventScroll: true });
+        }
+    });
+
+    const urun = JSON.parse(bul("luzde-sepet-veri")?.textContent || "null");
+    const detayBilgisi = document.querySelector(".detay-bilgi");
+    if (urun && detayBilgisi) {
+        bul("luzde-sepet-geri").textContent = "Ürüne dön";
+        const form = bul("luzde-sepet-ekle-sablon").content.firstElementChild.cloneNode(true);
+        const alan = form.querySelector("fieldset");
+        const ekle = form.querySelector("button");
+        const mesaj = form.querySelector(".luzde-sepet-mesaj");
+        const cantadir = urun.kategori === "Çanta";
+        const ayakkabidir = urun.kategori === "Ayakkabı";
+        const bedenAdlari = { "36": "36 (S)", "38": "38 (M)", "40": "40 (L)", "42": "42 (XL)" };
+        alan.hidden = cantadir || urun.stoklar.length === 0;
+        alan.querySelector("legend").textContent = ayakkabidir ? "Numara seç" : "Beden seç";
+        ekle.disabled = !cantadir && !urun.stoklar.some(stok => stok.adet > 0);
+        if (ekle.disabled) ekle.textContent = "Stokta yok";
+
+        for (const stok of urun.stoklar) {
+            if (cantadir) break;
+            const kutu = bul("luzde-sepet-beden-sablon").content.firstElementChild.cloneNode(true);
+            const secenek = kutu.querySelector("input");
+            const baslik = ayakkabidir ? stok.numara : (bedenAdlari[stok.numara] || stok.numara);
+            secenek.value = stok.numara;
+            secenek.disabled = !(stok.adet > 0);
+            secenek.dataset.stok = stok.adet ?? 0;
+            secenek.dataset.etiket = baslik + (ayakkabidir ? " numara" : " beden");
+            kutu.querySelector("strong").textContent = baslik;
+            kutu.querySelector("small").textContent = stok.adet == null ? "Kayıt yok"
+                : stok.adet > 0 ? stok.adet + " adet" : "Tükendi";
+            alan.querySelector(".luzde-sepet-bedenler").append(kutu);
+        }
+
+        const eskiBedenler = detayBilgisi.querySelector(".beden-listesi")?.closest("section");
+        if (eskiBedenler) eskiBedenler.replaceWith(form);
+        else detayBilgisi.append(form);
+
+        form.addEventListener("change", () => { mesaj.textContent = ""; });
+        form.addEventListener("submit", olay => {
+            olay.preventDefault();
+            const secim = form.querySelector("input:checked");
+            if (!cantadir && !secim) return;
+            const stok = secim ? Number(secim.dataset.stok) : null;
+            const kimlik = urun.id + "|" + (secim?.value || "");
+            const sepet = sepetOku();
+            const sira = sepet.findIndex(kalem => kalem.kimlik === kimlik);
+            const adet = (sepet[sira]?.adet || 0) + 1;
+            if (stok !== null && adet > stok) {
+                mesaj.textContent = "Stoktaki tüm adetler sepetinde.";
+                return;
+            }
+            const kalem = {
+                kimlik, adet, stok, ad: urun.ad, renk: urun.renk, foto: urun.foto,
+                kurus: Math.round(urun.fiyat * 100), beden: secim?.dataset.etiket || ""
+            };
+            if (sira < 0) sepet.push(kalem);
+            else sepet[sira] = kalem;
+            if (sepetKaydet(sepet, mesaj)) {
+                bul("luzde-sepet-bilgi").textContent = (kalem.beden || kalem.ad) + " sepete eklendi.";
+                sepetiAc();
+            }
+        });
+    }
+
+    window.addEventListener("hashchange", gorunumuGuncelle);
+    window.addEventListener("storage", olay => { if (olay.key === depoAnahtari) sepetCiz(); });
+    sepetCiz();
+    gorunumuGuncelle();
+})();
+</script>
+
+
+<style>
+    #luzde-teslimat {
+        width: min(520px, calc(100% - 32px));
+        max-height: calc(100dvh - 32px);
+        padding: clamp(20px, 4vw, 32px);
+        border: 1px solid var(--cizgi);
+        color: var(--metin);
+        background: #fff;
+        overflow-y: auto;
+    }
+    #luzde-teslimat::backdrop { background: rgb(37 63 88 / 56%); }
+    #luzde-teslimat-baslik { margin: 0; font: 400 clamp(30px, 4vw, 40px)/1.1 var(--serif); }
+    #luzde-teslimat-toplam {
+        margin: 16px 0 20px;
+        padding: 12px 15px;
+        background: var(--luzde-sepet-acik);
+        color: var(--luzde-sepet-mavi);
+        font-weight: 600;
+    }
+    #luzde-teslimat-form label { display: grid; gap: 5px; margin-bottom: 14px; }
+    #luzde-teslimat-form input, #luzde-teslimat-form textarea {
+        width: 100%; min-height: 43px; padding: 8px 10px;
+        border: 1px solid var(--cizgi); background: #fff; color: inherit; font: inherit;
+    }
+    #luzde-teslimat-form textarea { resize: vertical; }
+    #luzde-teslimat dl { margin: 0 0 20px; }
+    #luzde-teslimat dt { font-weight: 600; }
+    #luzde-teslimat dd { margin: 3px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #luzde-teslimat-kapat {
+        display: block; margin: 8px auto 0; padding: 10px 0; border: 0; background: transparent;
+        text-decoration: underline; text-underline-offset: 4px;
+    }
+</style>
+
+
+<dialog id="luzde-teslimat" aria-labelledby="luzde-teslimat-baslik">
+    <h2 id="luzde-teslimat-baslik" tabindex="-1">Teslimat Bilgileri</h2>
+    <p id="luzde-teslimat-toplam"></p>
+    <form id="luzde-teslimat-form" method="dialog">
+        <label>Ad soyad
+            <input name="adSoyad" maxlength="100" autocomplete="name" required autofocus />
+        </label>
+        <label>Telefon
+            <input name="telefon" type="tel" maxlength="32" autocomplete="tel" required />
+        </label>
+        <label>Açık adres, ilçe ve il
+            <textarea name="adres" maxlength="500" autocomplete="street-address" rows="3" required></textarea>
+        </label>
+        <button class="luzde-sepet-dugme" type="submit">Bilgileri Gözden Geçir</button>
+    </form>
+    <section id="luzde-teslimat-ozet" hidden>
+        <dl>
+            <dt>Ad soyad</dt><dd data-teslimat-alan="adSoyad"></dd>
+            <dt>Telefon</dt><dd data-teslimat-alan="telefon"></dd>
+            <dt>Teslimat adresi</dt><dd data-teslimat-alan="adres"></dd>
+        </dl>
+        <button class="luzde-sepet-dugme" id="luzde-teslimat-duzenle" type="button">Bilgileri Düzenle</button>
+    </section>
+    <button id="luzde-teslimat-kapat" type="button">Sepete dön</button>
+</dialog>
+
+<script>
+(() => {
+    const sepet = document.getElementById("luzde-sepet-icerik");
+    const satinAl = document.getElementById("luzde-satin-al");
+    const kutu = document.getElementById("luzde-teslimat");
+    if (!sepet || !satinAl || !kutu) return;
+
+    const baslik = document.getElementById("luzde-teslimat-baslik");
+    const form = document.getElementById("luzde-teslimat-form");
+    const teslimatOzeti = document.getElementById("luzde-teslimat-ozet");
+    const ozetAlanlari = teslimatOzeti.querySelectorAll("[data-teslimat-alan]");
+
+    satinAl.addEventListener("click", () => {
+        if (sepet.hidden || kutu.open) return;
+        const adet = document.getElementById("luzde-sepet-adet").textContent;
+        const toplam = document.getElementById("luzde-sepet-toplam").textContent;
+        document.getElementById("luzde-teslimat-toplam").textContent = adet + " · " + toplam;
+        kutu.showModal();
+    });
+
+    form.addEventListener("submit", olay => {
+        olay.preventDefault();
+        for (const alan of ozetAlanlari) {
+            const girdi = form.elements.namedItem(alan.dataset.teslimatAlan);
+            girdi.value = girdi.value.trim();
+        }
+        if (!form.reportValidity()) return;
+
+        const bilgiler = new FormData(form);
+        for (const alan of ozetAlanlari) {
+            alan.textContent = bilgiler.get(alan.dataset.teslimatAlan);
+        }
+        baslik.textContent = "Teslimat Özeti";
+        form.hidden = true;
+        teslimatOzeti.hidden = false;
+        baslik.focus();
+    });
+
+    function formuGoster() {
+        baslik.textContent = "Teslimat Bilgileri";
+        teslimatOzeti.hidden = true;
+        form.hidden = false;
+    }
+
+    document.getElementById("luzde-teslimat-duzenle").addEventListener("click", () => {
+        formuGoster();
+        form.elements.namedItem("adSoyad").focus();
+    });
+    document.getElementById("luzde-teslimat-kapat").addEventListener("click", () => kutu.close());
+    kutu.addEventListener("close", () => {
+        form.reset();
+        for (const alan of ozetAlanlari) alan.textContent = "";
+        formuGoster();
+    });
+})();
+</script>
+
+
+
+<style>
+    #luzde-kargo-link { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+    #luzde-kargo-link:hover, #luzde-kargo-link[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
+    body.luzde-kargo-acik { display: flex; flex-direction: column; min-height: 100vh; }
+    body.luzde-kargo-acik .magaza-baslik { position: sticky; color: var(--metin); background: #fff; border-color: var(--cizgi); }
+    .luzde-kargo-sayfa { flex: 1; width: min(calc(100% - 2 * var(--kenar)), 1190px); margin: 0 auto; padding: 34px 0 56px; }
+    .luzde-kargo-sayfa h1 { margin: 10px 0 20px; font: 400 clamp(42px, 5vw, 66px)/1.04 var(--serif); letter-spacing: -.045em; }
+    #kargom-nerede {
+        flex: 0 0 auto;
+        width: min(calc(100% - 2 * var(--kenar)), 660px);
+        padding: clamp(28px, 4vw, 48px) 0 clamp(40px, 5vw, 66px);
+    }
+
+    #kargom-nerede h1 {
+        margin: 0 0 22px;
+        font: 400 clamp(27px, 3vw, 34px)/1.15 var(--serif);
+        letter-spacing: -.02em;
+    }
+
+    .luzde-kargo-sorgu label {
+        display: block;
+        font-size: .84rem;
+        font-weight: 500;
+    }
+
+    .luzde-kargo-girdi {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        margin-top: 3px;
+        border-bottom: 1px solid var(--cizgi);
+    }
+
+    .luzde-kargo-girdi:focus-within { border-color: var(--luzde-sepet-mavi); }
+
+    .luzde-kargo-girdi input {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: 7px 0;
+        border: 0;
+        background: transparent;
+        color: var(--metin);
+        font-size: .9rem;
+    }
+
+    .luzde-kargo-girdi button {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 44px;
+        padding: 0 2px 0 6px;
+        border: 0;
+        background: transparent;
+        color: var(--luzde-sepet-mavi);
+        font-size: .84rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .luzde-kargo-girdi button:hover { color: var(--metin); }
+    #luzde-kargo-mesaj { margin: 10px 0 0; color: var(--ikincil-metin); font-size: .85rem; }
+    #luzde-kargo-mesaj:empty { display: none; }
+    .luzde-kargo-kart { margin-top: 30px; }
+
+    .luzde-kargo-adimlar {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .luzde-kargo-adimlar::before {
+        content: "";
+        position: absolute;
+        inset: 4px 12.5% auto;
+        height: 1px;
+        background: var(--cizgi);
+    }
+
+    .luzde-kargo-adim {
+        position: relative;
+        display: grid;
+        justify-items: center;
+        align-content: start;
+        gap: 8px;
+        padding-inline: 4px;
+        text-align: center;
+        color: var(--ikincil-metin);
+        font-size: clamp(.72rem, 2.2vw, .85rem);
+        line-height: 1.35;
+    }
+
+    .luzde-kargo-nokta {
+        width: 9px;
+        height: 9px;
+        border: 1px solid #99a5b0;
+        border-radius: 50%;
+        background: #fff;
+        font-size: 0;
+    }
+
+    .luzde-kargo-adim.tamam .luzde-kargo-nokta { background: #c8d0d8; }
+    .luzde-kargo-adim.aktif { color: var(--luzde-sepet-mavi); font-weight: 650; }
+    .luzde-kargo-adim.aktif .luzde-kargo-nokta {
+        border-color: var(--luzde-sepet-mavi);
+        background: var(--luzde-sepet-mavi);
+    }
+
+    .luzde-kargo-ayrinti {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 20px;
+        margin: 24px 0 0;
+        padding: 12px 0 0;
+        border-top: 1px solid var(--cizgi);
+        font-size: .85rem;
+    }
+
+    .luzde-kargo-ayrinti dt { color: var(--ikincil-metin); }
+    .luzde-kargo-ayrinti dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+    #luzde-siparis-numara { margin: 0 0 20px; }
+    #luzde-takibe-git { display: inline-grid; place-items: center; width: auto; padding-inline: 24px; }
+    #luzde-siparis-onayla { margin-bottom: 9px; }
+    @@media (max-width: 760px) {
+        .luzde-kargo-sayfa { padding-block: 24px 40px; }
+        .luzde-kargo-sayfa h1 { font-size: 43px; }
+    }
+    @@media (max-width: 480px) {
+        #luzde-kargo-link { min-height: 27px; }
+        .luzde-kargo-ayrinti { grid-template-columns: 1fr; }
+    }
+
+    #luzde-siparis-toplam { margin: -10px 0 20px; color: var(--ikincil-metin); }
+    #luzde-siparis-hata:empty { display: none; }
+</style>
+
+<button type="button" class="luzde-sepet-dugme" id="luzde-siparis-onayla" hidden>Siparişi Onayla</button>
+<p class="luzde-sepet-mesaj" id="luzde-siparis-hata" role="status"></p>
+
+<section class="luzde-kargo-sayfa" id="siparis-alindi" hidden aria-labelledby="luzde-siparis-baslik">
+    <h1 id="luzde-siparis-baslik" tabindex="-1">Sipariş alındı</h1>
+    <p id="luzde-siparis-numara">Sipariş numarası <strong></strong></p>
+    <p id="luzde-siparis-toplam"></p>
+    <a class="luzde-sepet-dugme" id="luzde-takibe-git" href="#kargom-nerede">Kargomu takip et</a>
+</section>
+
+<section class="luzde-kargo-sayfa" id="kargom-nerede" hidden aria-labelledby="luzde-kargo-baslik">
+    <h1 id="luzde-kargo-baslik" tabindex="-1">Kargom Nerede?</h1>
+    <form class="luzde-kargo-sorgu" id="luzde-kargo-form">
+        <label for="luzde-kargo-numara">Sipariş numarası</label>
+        <div class="luzde-kargo-girdi">
+            <input id="luzde-kargo-numara" type="text" placeholder="LUZDE-..." autocomplete="off" required />
+            <button type="submit">Sorgula <span aria-hidden="true">→</span></button>
+        </div>
+    </form>
+    <p id="luzde-kargo-mesaj" role="status"></p>
+    <article class="luzde-kargo-kart" id="luzde-kargo-sonuc" hidden aria-label="Sipariş durumu">
+        <div class="ekran-okuyucu">
+            <div><span>Sipariş numarası</span><h2 id="luzde-kargo-sonuc-numara"></h2></div>
+            <span id="luzde-kargo-durum"></span>
+        </div>
+        <ol class="luzde-kargo-adimlar" id="luzde-kargo-adimlar" aria-label="Sipariş aşamaları"></ol>
+        <dl class="luzde-kargo-ayrinti" id="luzde-kargo-firma-bilgi" hidden>
+            <div><dt>Kargo firması</dt><dd id="luzde-kargo-firma"></dd></div>
+            <div><dt>Kargo takip numarası</dt><dd id="luzde-kargo-takip-no"></dd></div>
+        </dl>
+    </article>
+</section>
+
+<div id="luzde-siparis-servisi" hidden
+     data-olustur="@Url.Action("Olustur", "Siparis")"
+     data-takip="@Url.Action("Takip", "Siparis")">
+    @Html.AntiForgeryToken()
+</div>
+<script src="~/luzde-magaza/siparis.js" asp-append-version="true" defer></script>
+
+
+
+
+
+</body>
+</html>
+

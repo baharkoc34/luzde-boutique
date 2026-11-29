@@ -1,0 +1,65 @@
+@model LuzdeButik.Models.Urun
+
+@{
+    var foto = new[]
+    {
+        (Yol: Model.FotografYolu, Aci: "Kapak"),
+        (Yol: Model.UsttenFotografYolu, Aci: "Üstten"),
+        (Yol: Model.SagdanFotografYolu, Aci: "Sağ yandan"),
+        (Yol: Model.YandanFotografYolu, Aci: "Sol yandan")
+    }
+    .Where(gorsel => !string.IsNullOrWhiteSpace(gorsel.Yol))
+    .DistinctBy(gorsel => gorsel.Yol)
+    .ToArray();
+
+    var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var detay = ViewData["DetayUrun"] is not null;
+}
+
+<article class="urun" data-foto-karti>
+    <div class="urun-gorsel kart-foto-alani">
+        @if (foto.Length == 0)
+        {
+            <span>Fotoğraf yakında</span>
+        }
+
+        @for (var i = 0; i < foto.Length; i++)
+        {
+            <img src="@foto[i].Yol" alt="@Model.Ad – @foto[i].Aci"
+                 data-kart-foto hidden="@(i != 0)" loading="lazy" draggable="false" />
+        }
+
+        @if (foto.Length > 1)
+        {
+            <button type="button" class="kart-foto-ok onceki" data-foto-yon="-1"
+                    aria-label="Önceki fotoğraf">‹</button>
+            <button type="button" class="kart-foto-ok sonraki" data-foto-yon="1"
+                    aria-label="Sonraki fotoğraf">›</button>
+        }
+    </div>
+
+    @if (foto.Length > 1)
+    {
+        <div class="kart-foto-noktalar" aria-label="Fotoğraf seç">
+            @for (var i = 0; i < foto.Length; i++)
+            {
+                <button type="button" data-foto-indeks="@i"
+                        aria-label="@foto[i].Aci"
+                        aria-pressed="@(i == 0 ? "true" : "false")">
+                    @if (detay)
+                    {
+                        <img src="@foto[i].Yol" alt="" width="56" height="56" loading="lazy" />
+                    }
+                </button>
+            }
+        </div>
+    }
+
+    @if (!detay)
+    {
+        <h3>
+            <a class="urun-baglantisi" asp-controller="Home" asp-action="Detay" asp-route-id="@Model.Id">@Model.Ad</a>
+        </h3>
+        <p>@Model.Fiyat.ToString("N2", turkce) TL</p>
+    }
+</article>

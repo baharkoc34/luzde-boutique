@@ -1,0 +1,89 @@
+@model LuzdeButik.Models.Urun
+
+@{
+    var fotoAlanlari = new[]
+    {
+        (Alan: "fotograf", Aci: "kapak", Baslik: "Kapak fotoğrafı", Yol: Model.FotografYolu),
+        (Alan: "usttenFotograf", Aci: "ustten", Baslik: "Üstten görünüm", Yol: Model.UsttenFotografYolu),
+        (Alan: "sagdanFotograf", Aci: "sagdan", Baslik: "Sağ yandan görünüm", Yol: Model.SagdanFotografYolu),
+        (Alan: "soldanFotograf", Aci: "soldan", Baslik: "Sol yandan görünüm", Yol: Model.YandanFotografYolu)
+    };
+}
+
+<h1>Ürün Düzenle</h1>
+
+@foreach (var foto in fotoAlanlari)
+{
+    if (!string.IsNullOrWhiteSpace(foto.Yol))
+    {
+        <form asp-action="FotografKaldir" asp-route-id="@Model.Id" method="post"
+              id="kaldir-@foto.Aci"
+              data-urun-adi="@Model.Ad"
+              data-onay="Bu fotoğraf kaldırılsın mı?"
+              data-islem="Fotoğrafı Kaldır">
+            <input type="hidden" name="aci" value="@foto.Aci" />
+        </form>
+    }
+}
+
+<form asp-action="Duzenle" asp-route-id="@Model.Id" method="post"
+      enctype="multipart/form-data">
+    <div class="mb-3">
+        <label asp-for="Ad">Ürün adı</label>
+        <input asp-for="Ad" class="form-control" />
+        <span asp-validation-for="Ad" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Fiyat">Fiyat (TL)</label>
+        <input asp-for="Fiyat" class="form-control" />
+        <span asp-validation-for="Fiyat" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Kategori">Kategori</label>
+        <select asp-for="Kategori" class="form-select">
+            <option value="">Kategori seç</option>
+            <option>Kadın Giyim</option>
+            <option>Çanta</option>
+            <option>Ayakkabı</option>
+        </select>
+        <span asp-validation-for="Kategori" class="text-danger"></span>
+    </div>
+
+    <partial name="_GiyimRenkAlanlari" model="Model" />
+
+    <fieldset class="mb-3" data-genel-fotograflar>
+        <legend>Ürün fotoğrafları</legend>
+        <p>Bir alanı boş bırakırsan o açıdaki mevcut fotoğraf korunur.</p>
+
+        @foreach (var foto in fotoAlanlari)
+        {
+            <div class="mb-3">
+                <label for="@foto.Alan">@foto.Baslik</label>
+
+                @if (!string.IsNullOrWhiteSpace(foto.Yol))
+                {
+                    <img src="@foto.Yol" alt="@foto.Baslik"
+                         class="d-block mb-2" style="max-width: 160px; max-height: 160px;" />
+
+                    <button type="submit" form="kaldir-@foto.Aci"
+                            class="btn btn-outline-danger btn-sm mb-2">
+                        Fotoğrafı Kaldır
+                    </button>
+                }
+
+                <input id="@foto.Alan" name="@foto.Alan" type="file"
+                       accept="image/jpeg,image/png,image/webp" class="form-control" />
+                @Html.ValidationMessage(foto.Alan, null, new { @class = "text-danger" })
+            </div>
+        }
+    </fieldset>
+
+    <partial name="_AyakkabiStokAlanlari" model="Model" />
+
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Listeye dön</a>
+</form>
+
+<partial name="_PanelMesajlari" />
