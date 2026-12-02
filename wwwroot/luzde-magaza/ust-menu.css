@@ -386,6 +386,7 @@ dialog#sepetim[open] {
 
 @media (prefers-reduced-motion: reduce) {
     dialog#sepetim[open] { animation: none; }
+}
 
 
 
@@ -905,6 +906,4 @@ main:has(> .anasayfa-koleksiyon > .trenckot-genis) {
     [data-katalog] .katalog-ust-satir .alt-kategoriler {
         flex-basis: 100%;
     }
-}
-
 }
